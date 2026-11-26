@@ -11,7 +11,7 @@
     <div class="flex h-16 shrink-0 items-center justify-between px-5 border-b border-slate-800/80 bg-slate-950/40">
         <a href="{{ route('home') }}" class="flex items-center gap-3">
             <img src="{{ asset('storage/logo/samping.png') }}" class="h-9 w-auto object-contain brightness-110 logo-full"
-                alt="Logo SIPIT Yayasan Prima Insani" onerror="this.src='{{ asset('logo.png') }}'; this.onerror=null;">
+                alt="Logo PION Yayasan Prima Insani" onerror="this.src='{{ asset('logo.png') }}'; this.onerror=null;">
             <img src="{{ asset('logo.png') }}" class="h-9 w-9 object-contain brightness-110 logo-mini hidden"
                 alt="Logo Mini" onerror="this.src='{{ asset('storage/logo/samping.png') }}'; this.onerror=null;">
         </a>
@@ -26,7 +26,19 @@
     </div>
 
     <!-- Navigation Menu (Scrolls ONLY if items overflow screen height) -->
-    <div class="flex-1 overflow-y-auto min-h-0 px-4 py-4 space-y-6 sidebar-scroll">
+    <div class="flex-1 overflow-y-auto min-h-0 px-4 py-4 space-y-4 sidebar-scroll">
+
+        @php
+            $authUser = Auth::user();
+            $isSuperAdmin = $authUser?->hasRole('super admin') ?? false;
+            $showAdminMenus = $authUser === null || $isSuperAdmin;
+            $isDashboardActive = request()->routeIs('home');
+            $isMasterSarprasActive = request()->routeIs('admin.master.*');
+            $menuActiveClass = 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-600/30';
+            $menuInactiveClass = 'text-slate-300 hover:text-white hover:bg-slate-800/80';
+            $menuIconActiveClass = 'text-white';
+            $menuIconInactiveClass = 'text-slate-400 group-hover:text-orange-400';
+        @endphp
 
         <!-- Section 1: Menu Utama -->
         <div>
@@ -37,9 +49,9 @@
                 <!-- Dashboard -->
                 <div class="relative group/tooltip">
                     <a href="{{ route('home') }}"
-                        class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ request()->routeIs('home') ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/80' }}">
+                        class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isDashboardActive ? $menuActiveClass : $menuInactiveClass }}">
                         <div class="flex items-center gap-3">
-                            <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('home') ? 'text-white' : 'text-slate-400 group-hover:text-orange-400' }}"
+                            <svg class="h-4 w-4 shrink-0 {{ $isDashboardActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -49,36 +61,74 @@
                     </a>
                     <div class="sidebar-tooltip">Dashboard</div>
                 </div>
-            </nav>
-        </div>
 
-        @can('viewAny', \App\Models\Admin\Master\Gedung::class)
-            <!-- Section 2: Master Sarpras -->
-            <div>
-                <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 menu-heading">
-                    Master Sarpras
-                </p>
-                <nav class="space-y-1">
-                    <div class="relative group/tooltip">
-                        <a href="{{ route('admin.master.gedung.index') }}"
-                            class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ request()->routeIs('admin.master.gedung.*') ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/80' }}">
-                            <div class="flex items-center gap-3">
-                                <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('admin.master.gedung.*') ? 'text-white' : 'text-slate-400 group-hover:text-orange-400' }}"
+                @if ($showAdminMenus)
+                    @php
+                        $dataMasterGroups = [
+                            [
+                                'id' => 'submenu-master-sarpras',
+                                'label' => 'Master Sarpras',
+                                'active' => $isMasterSarprasActive,
+                                'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
+                                'items' => [
+                                    [
+                                        'label' => 'Gedung',
+                                        'route' => 'admin.master.gedung.index',
+                                        'active' => request()->routeIs('admin.master.gedung.*'),
+                                    ],
+                                    [
+                                        'label' => 'Ruangan',
+                                        'route' => 'admin.master.ruangan.index',
+                                        'active' => request()->routeIs('admin.master.ruangan.*'),
+                                    ],
+                                    [
+                                        'label' => 'Kategori',
+                                        'route' => 'admin.master.kategori.index',
+                                        'active' => request()->routeIs('admin.master.kategori.*'),
+                                    ],
+                                ],
+                            ],
+                        ];
+                    @endphp
+                    @foreach ($dataMasterGroups as $masterGroup)
+                        <div class="has-submenu relative group/submenu">
+                            <button type="button" data-sidebar-toggle="{{ $masterGroup['id'] }}"
+                                aria-expanded="{{ $masterGroup['active'] ? 'true' : 'false' }}"
+                                class="w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $masterGroup['active'] ? $menuActiveClass : $menuInactiveClass }}">
+                                <div class="flex items-center gap-3">
+                                    <svg class="h-4 w-4 shrink-0 {{ $masterGroup['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="{{ $masterGroup['icon'] }}" />
+                                    </svg>
+                                    <span class="menu-text">{{ $masterGroup['label'] }}</span>
+                                </div>
+                                <svg class="menu-chevron h-3.5 w-3.5 transition-transform duration-200 {{ $masterGroup['active'] ? 'text-white rotate-180' : 'text-slate-400 group-hover:text-white' }}"
                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                        d="M19 9l-7 7-7-7" />
                                 </svg>
-                                <span class="menu-text">Master Gedung</span>
+                            </button>
+                            <div id="{{ $masterGroup['id'] }}"
+                                class="{{ $masterGroup['active'] ? '' : 'hidden' }} submenu-flyout mt-1 space-y-1 pl-4 border-l border-slate-800 ml-5 py-1">
+                                <div class="flyout-header hidden">
+                                    <span>{{ $masterGroup['label'] }}</span>
+                                </div>
+                                @foreach ($masterGroup['items'] as $masterItem)
+                                    <a href="{{ route($masterItem['route']) }}"
+                                        class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ $masterItem['active'] ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
+                                        {{ $masterItem['label'] }}
+                                    </a>
+                                @endforeach
                             </div>
-                        </a>
-                        <div class="sidebar-tooltip">Master Gedung</div>
-                    </div>
-                </nav>
-            </div>
-        @endcan
+                        </div>
+                    @endforeach
+                @endif
+            </nav>
+        </div>
     </div>
 
-    <!-- Section 2: Akun & Logout (Pinned Bottom) -->
+    <!-- Section 3: Akun & Logout (Pinned Bottom) -->
     <div class="shrink-0 p-3 border-t border-slate-800/80 bg-slate-950/40 relative group/tooltip">
         <a href="{{ route('logout') }}"
             onclick="event.preventDefault(); document.getElementById('sidebar-logout-form').submit();"

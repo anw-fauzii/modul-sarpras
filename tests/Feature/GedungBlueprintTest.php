@@ -103,13 +103,7 @@ class GedungBlueprintTest extends TestCase
 
     public function test_gedung_service_blocks_delete_when_related_count_exists(): void
     {
-        $gedung = new class extends Gedung
-        {
-            public function ruangans(): void
-            {
-                // Placeholder relasi untuk verifikasi proteksi delete di GedungService.
-            }
-        };
+        $gedung = new Gedung;
         $gedung->id = 9;
         $gedung->nama_gedung = 'Gedung Sains';
         $gedung->setRawAttributes([

@@ -3,7 +3,11 @@
 namespace App\Providers;
 
 use App\Models\Admin\Master\Gedung;
+use App\Models\Admin\Master\Kategori;
+use App\Models\Admin\Master\Ruangan;
 use App\Policies\Admin\Master\GedungPolicy;
+use App\Policies\Admin\Master\KategoriPolicy;
+use App\Policies\Admin\Master\RuanganPolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -26,5 +30,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! app()->isProduction());
 
         Gate::policy(Gedung::class, GedungPolicy::class);
+        Gate::policy(Ruangan::class, RuanganPolicy::class);
+        Gate::policy(Kategori::class, KategoriPolicy::class);
     }
 }

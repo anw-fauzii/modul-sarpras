@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" crossorigin="anonymous" />
     <link rel="stylesheet" href="{{ asset('Icon-font-7-stroke/assets/Pe-icon-7-stroke.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
 
     <!-- Tailwind CSS & App JS via Vite -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -76,6 +77,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.19.0/jquery.validate.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 
     <!-- Global Application Scripts (DataTables, Toastr, SweetAlert) -->
     <script>
@@ -125,6 +127,36 @@
                 searching: false,
                 lengthMenu: [[25, 50, 100, -1], ['25', '50', '100', 'Semua']]
             }));
+
+            // Select2 Global Initialization
+            if ($.fn.select2) {
+                $('.select2').each(function() {
+                    const $select = $(this);
+                    $select.select2({
+                        width: '100%',
+                        placeholder: $select.data('placeholder') || '-- Pilih Data --',
+                        allowClear: Boolean($select.data('allow-clear')),
+                        language: {
+                            noResults: function() {
+                                return 'Data tidak ditemukan';
+                            },
+                            searching: function() {
+                                return 'Mencari...';
+                            }
+                        }
+                    });
+                });
+
+                $(document).on('select2:open', function() {
+                    setTimeout(function() {
+                        const searchField = document.querySelector('.select2-container--open .select2-search__field');
+                        if (searchField) {
+                            searchField.setAttribute('placeholder', 'Ketik untuk mencari...');
+                            searchField.focus();
+                        }
+                    }, 0);
+                });
+            }
 
             // Flash Notification Messages
             const $body = $('body');

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('sarpras_gedung', function (Blueprint $table) {
+        Schema::create('sarpras_master_gedung', function (Blueprint $table) {
             $table->id();
             $table->string('kode_gedung', 30);
             $table->string('nama_gedung', 150);
@@ -33,7 +33,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('sarpras_gedung');
+        Schema::dropIfExists('sarpras_master_gedung');
     }
 };
 

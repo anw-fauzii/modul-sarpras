@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\DataMaster\KategoriController;
 use App\Http\Controllers\Admin\Fasilitas\FasilitasController;
 use App\Http\Controllers\Admin\Kegiatan\KegiatanLembagaController;
 use App\Http\Controllers\Admin\Master\GedungController;
+use App\Http\Controllers\Admin\Master\KategoriController as MasterKategoriController;
+use App\Http\Controllers\Admin\Master\RuanganController;
 use App\Http\Controllers\Admin\Presensi\PresensiController;
 use App\Http\Controllers\Admin\RapotKinerja\RapotKinerjaController;
 use App\Http\Controllers\Admin\SuratKeputusan\SuratKeputusanController;
@@ -68,6 +70,14 @@ Route::middleware(['auth', 'sso.check', 'nocache'])->group(function () {
             Route::patch('gedung/{gedung}/toggle-active', [GedungController::class, 'toggleActive'])
                 ->name('gedung.toggle-active');
             Route::resource('gedung', GedungController::class)
+                ->except(['show']);
+
+            Route::patch('ruangan/{ruangan}/toggle-active', [RuanganController::class, 'toggleActive'])
+                ->name('ruangan.toggle-active');
+            Route::resource('ruangan', RuanganController::class)
+                ->except(['show']);
+
+            Route::resource('kategori', MasterKategoriController::class)
                 ->except(['show']);
         });
 });

@@ -28,7 +28,7 @@ trait HasGedungValidation
      */
     protected function gedungRules(?int $ignoreId = null): array
     {
-        $uniqueKode = Rule::unique('sarpras_gedung', 'kode_gedung')
+        $uniqueKode = Rule::unique('sarpras_master_gedung', 'kode_gedung')
             ->whereNull('deleted_at');
 
         if ($ignoreId !== null) {

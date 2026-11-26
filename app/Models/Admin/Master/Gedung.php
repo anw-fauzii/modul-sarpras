@@ -8,9 +8,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Table('sarpras_gedung')]
+#[Table('sarpras_master_gedung')]
 #[Fillable(['kode_gedung', 'nama_gedung', 'lokasi', 'jumlah_lantai', 'keterangan', 'is_active'])]
 class Gedung extends Model
 {
@@ -27,5 +28,12 @@ class Gedung extends Model
             'is_active' => 'boolean',
         ];
     }
-}
 
+    /**
+     * @return HasMany<Ruangan, $this>
+     */
+    public function ruangans(): HasMany
+    {
+        return $this->hasMany(Ruangan::class, 'gedung_id');
+    }
+}
