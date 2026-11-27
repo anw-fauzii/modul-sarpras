@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Admin\Master\DataBarang;
 use App\Models\Admin\Master\Gedung;
 use App\Models\Admin\Master\Kategori;
 use App\Models\Admin\Master\Ruangan;
+use App\Policies\Admin\Master\DataBarangPolicy;
 use App\Policies\Admin\Master\GedungPolicy;
 use App\Policies\Admin\Master\KategoriPolicy;
 use App\Policies\Admin\Master\RuanganPolicy;
@@ -32,5 +34,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Gedung::class, GedungPolicy::class);
         Gate::policy(Ruangan::class, RuanganPolicy::class);
         Gate::policy(Kategori::class, KategoriPolicy::class);
+        Gate::policy(DataBarang::class, DataBarangPolicy::class);
     }
 }

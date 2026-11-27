@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DataMaster\KaryawanController;
 use App\Http\Controllers\Admin\DataMaster\KategoriController;
 use App\Http\Controllers\Admin\Fasilitas\FasilitasController;
 use App\Http\Controllers\Admin\Kegiatan\KegiatanLembagaController;
+use App\Http\Controllers\Admin\Master\DataBarangController;
 use App\Http\Controllers\Admin\Master\GedungController;
 use App\Http\Controllers\Admin\Master\KategoriController as MasterKategoriController;
 use App\Http\Controllers\Admin\Master\RuanganController;
@@ -78,6 +79,9 @@ Route::middleware(['auth', 'sso.check', 'nocache'])->group(function () {
                 ->except(['show']);
 
             Route::resource('kategori', MasterKategoriController::class)
+                ->except(['show']);
+
+            Route::resource('data-barang', DataBarangController::class)
                 ->except(['show']);
         });
 });

@@ -86,6 +86,11 @@
                                         'route' => 'admin.master.kategori.index',
                                         'active' => request()->routeIs('admin.master.kategori.*'),
                                     ],
+                                    [
+                                        'label' => 'Data Barang',
+                                        'route' => 'admin.master.data-barang.index',
+                                        'active' => request()->routeIs('admin.master.data-barang.*'),
+                                    ],
                                 ],
                             ],
                         ];

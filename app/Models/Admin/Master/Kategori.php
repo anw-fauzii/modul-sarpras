@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Table('sarpras_master_kategori')]
@@ -36,5 +37,12 @@ class Kategori extends Model
     {
         return self::jenisOptions()[$this->jenis] ?? (string) $this->jenis;
     }
-}
 
+    /**
+     * @return HasMany<DataBarang, $this>
+     */
+    public function dataBarangs(): HasMany
+    {
+        return $this->hasMany(DataBarang::class, 'kategori_id');
+    }
+}

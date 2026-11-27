@@ -17,7 +17,7 @@ class KategoriService
         $jenis = $filters['jenis'] ?? null;
 
         return Kategori::query()
-            ->when(method_exists(Kategori::class, 'asets'), fn (Builder $query): Builder => $query->withCount('asets'))
+            ->when(method_exists(Kategori::class, 'dataBarangs'), fn (Builder $query): Builder => $query->withCount('dataBarangs'))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $keyword = "%{$search}%";
                 $query->where(function (Builder $nested) use ($keyword): void {
@@ -53,10 +53,10 @@ class KategoriService
 
     public function delete(Kategori $kategori): bool
     {
-        if (method_exists($kategori, 'asets')) {
-            $hasRelated = array_key_exists('asets_count', $kategori->getAttributes())
-                ? (int) $kategori->getAttribute('asets_count') > 0
-                : $kategori->asets()->exists();
+        if (method_exists($kategori, 'dataBarangs')) {
+            $hasRelated = array_key_exists('data_barangs_count', $kategori->getAttributes())
+                ? (int) $kategori->getAttribute('data_barangs_count') > 0
+                : $kategori->dataBarangs()->exists();
 
             if ($hasRelated) {
                 return false;
@@ -66,4 +66,3 @@ class KategoriService
         return (bool) $kategori->delete();
     }
 }
-

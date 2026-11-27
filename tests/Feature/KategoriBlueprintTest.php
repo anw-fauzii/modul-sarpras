@@ -128,19 +128,13 @@ class KategoriBlueprintTest extends TestCase
 
     public function test_kategori_service_blocks_delete_when_related_count_exists(): void
     {
-        $kategori = new class extends Kategori
-        {
-            public function asets(): void
-            {
-                // Placeholder relasi untuk verifikasi proteksi delete di KategoriService.
-            }
-        };
+        $kategori = new Kategori;
         $kategori->id = 15;
         $kategori->nama = 'Elektronik';
         $kategori->setRawAttributes([
             'id' => 15,
             'nama' => 'Elektronik',
-            'asets_count' => 2,
+            'data_barangs_count' => 2,
         ], true);
 
         $service = new KategoriService;
