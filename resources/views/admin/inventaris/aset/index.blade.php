@@ -129,6 +129,7 @@
             </div>
 
             <form method="GET" action="{{ route('admin.inventaris.aset.index') }}">
+                <input type="hidden" name="tab" id="activeTabInput" value="{{ $activeTab }}">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
                         <label for="filter_ruangan_id" class="block text-xs font-medium text-slate-600 mb-1.5">
@@ -233,23 +234,64 @@
         </div>
 
         <!-- DATA CARD -->
+        @if ($errors->hasAny(['aset_ids', 'aset_ids.*', 'ruangan_id', 'kondisi', 'status', 'catatan']))
+            <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                <i class="fa fa-exclamation-circle mr-1.5"></i>
+                {{ $errors->first() }}
+            </div>
+        @endif
+
         <div class="main-card card mb-3">
-            <div class="card-header">
-                <div class="flex items-center gap-2">
-                    <span class="text-sm font-semibold text-slate-800">Daftar Unit Aset</span>
-                </div>
-                <div>
-                    @if ($hasActiveFilter)
-                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                            {{ number_format($asets->count()) }} unit ditemukan
+            <div class="card-header flex-wrap gap-3">
+                <!-- Tab Switcher Minimalis -->
+                <div class="inline-flex rounded-xl bg-slate-100 p-1" role="tablist">
+                    <button type="button" role="tab"
+                        data-aset-tab="unit"
+                        aria-selected="{{ $activeTab === 'unit' ? 'true' : 'false' }}"
+                        class="aset-tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer border-0 {{ $activeTab === 'unit' ? 'bg-white text-slate-800 shadow-xs' : 'bg-transparent text-slate-500 hover:text-slate-700' }}">
+                        <i class="fa fa-list-ul"></i>
+                        <span>Daftar Unit Aset</span>
+                        @if ($hasActiveFilter)
+                            <span class="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-700">
+                                {{ number_format($asets->count()) }}
+                            </span>
+                        @endif
+                    </button>
+                    <button type="button" role="tab"
+                        data-aset-tab="barang"
+                        aria-selected="{{ $activeTab === 'barang' ? 'true' : 'false' }}"
+                        class="aset-tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer border-0 {{ $activeTab === 'barang' ? 'bg-white text-slate-800 shadow-xs' : 'bg-transparent text-slate-500 hover:text-slate-700' }}">
+                        <i class="fa fa-chart-bar"></i>
+                        <span>Statistik per Barang</span>
+                        <span class="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                            {{ number_format($barangStats->count()) }}
                         </span>
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($hasActiveFilter)
+                        <a href="{{ route('admin.inventaris.aset.print-kir', $filters) }}" target="_blank"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 transition-colors">
+                            <i class="fa fa-print"></i>
+                            <span>Cetak KIR</span>
+                        </a>
+                        <a href="{{ route('admin.inventaris.aset.print-labels', $filters) }}" target="_blank"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 transition-colors">
+                            <i class="fa fa-qrcode"></i>
+                            <span>Cetak Label QR</span>
+                        </a>
                     @else
-                        <span class="text-xs font-medium text-slate-400">Menunggu filter</span>
+                        <span id="tabHeaderHint" class="text-xs font-medium text-slate-400">
+                            {{ $activeTab === 'barang' ? $barangStats->count() . ' jenis barang tercatat' : 'Menunggu filter' }}
+                        </span>
                     @endif
                 </div>
             </div>
 
             <div class="card-body">
+                <!-- TAB 1: DAFTAR UNIT ASET -->
+                <div id="tabPaneUnit" class="{{ $activeTab === 'unit' ? '' : 'hidden' }}">
                 @if (! $hasActiveFilter)
                     <div class="py-12 px-4 text-center">
                         <div class="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-500">
@@ -257,14 +299,47 @@
                         </div>
                         <h3 class="text-base font-semibold text-slate-800 mb-1">Data Belum Ditampilkan</h3>
                         <p class="text-sm text-slate-500 max-w-md mx-auto mb-0">
-                            Pilih minimal satu filter di atas (misalnya <strong>Ruangan</strong> atau <strong>Data Barang</strong>), lalu klik <strong>Tampilkan Data</strong> untuk memuat unit aset agar tampilan tetap ringan dan fokus.
+                            Pilih minimal satu filter di atas (misalnya <strong>Ruangan</strong> atau <strong>Data Barang</strong>), lalu klik <strong>Tampilkan Data</strong>, atau buka tab <strong>Statistik per Barang</strong> untuk melihat ringkasan jumlah per barang.
                         </p>
                     </div>
                 @else
+                    <!-- Toolbar Aksi Massal -->
+                    <div id="asetBulkBar"
+                        class="hidden mb-3 rounded-xl border border-orange-200 bg-orange-50/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-semibold text-orange-800">
+                            <i class="fa fa-check-square mr-1.5"></i>
+                            <span id="asetSelectedCount">0</span> unit dipilih
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="printSelectedLabelsBtn"
+                                class="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-400 hover:text-orange-600 transition-colors cursor-pointer">
+                                <i class="fa fa-qrcode text-orange-500"></i>
+                                <span>Cetak Label Terpilih</span>
+                            </button>
+                            @can('bulkUpdate', \App\Models\Admin\Inventaris\Aset::class)
+                                <button type="button" id="openBulkModalBtn"
+                                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-xs cursor-pointer"
+                                    style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important;">
+                                    <i class="fa fa-exchange-alt"></i>
+                                    <span>Ubah / Pindah Massal</span>
+                                </button>
+                            @endcan
+                            <button type="button" id="clearSelectedBtn"
+                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50 transition-colors cursor-pointer">
+                                Batal Pilih
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="table-responsive">
                         <table class="mb-0 table table-hover" id="myTable2">
                             <thead>
                                 <tr>
+                                    <th style="width: 4%; text-align: center;">
+                                        <input type="checkbox" id="selectAllAsets"
+                                            class="h-4 w-4 rounded border-slate-300 text-orange-600 cursor-pointer"
+                                            title="Pilih semua unit di halaman ini">
+                                    </th>
                                     <th style="width: 5%;">No</th>
                                     <th>Kode Inventaris</th>
                                     <th>Barang</th>
@@ -292,9 +367,16 @@
                                         };
                                     @endphp
                                     <tr>
+                                        <td class="text-center">
+                                            <input type="checkbox" class="aset-checkbox h-4 w-4 rounded border-slate-300 text-orange-600 cursor-pointer"
+                                                value="{{ $item->id }}">
+                                        </td>
                                         <td class="text-slate-500">{{ $loop->iteration }}</td>
                                         <td>
-                                            <div class="font-semibold text-slate-800">{{ $item->kode_inventaris }}</div>
+                                            <a href="{{ route('admin.inventaris.aset.show', $item) }}"
+                                                class="font-semibold text-slate-800 hover:text-orange-600 transition-colors">
+                                                {{ $item->kode_inventaris }}
+                                            </a>
                                             @if ($item->keterangan)
                                                 <div class="text-xs text-slate-500 mt-0.5">{{ $item->keterangan }}</div>
                                             @endif
@@ -328,7 +410,7 @@
                                             </span>
                                         </td>
                                         <td class="text-center">
-                                            @canany(['update', 'delete'], $item)
+                                            @canany(['view', 'update', 'delete'], $item)
                                                 <div class="inline-block text-left">
                                                     <button type="button"
                                                         class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-orange-600 transition-colors action-dropdown-btn"
@@ -338,7 +420,21 @@
                                                         <i class="fa fa-ellipsis-v"></i>
                                                     </button>
 
-                                                    <div class="action-dropdown-menu hidden fixed z-50 w-44 rounded-xl bg-white p-1.5 shadow-xl border border-slate-200 text-left">
+                                                    <div class="action-dropdown-menu hidden fixed z-50 w-48 rounded-xl bg-white p-1.5 shadow-xl border border-slate-200 text-left">
+                                                        @can('view', $item)
+                                                            <a href="{{ route('admin.inventaris.aset.show', $item) }}"
+                                                                class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-orange-600 transition-colors">
+                                                                <i class="fa fa-history text-slate-500" style="width: 14px;"></i>
+                                                                <span>Detail &amp; Riwayat</span>
+                                                            </a>
+                                                            <a href="{{ route('admin.inventaris.aset.print-labels', ['aset_ids' => [$item->id]]) }}"
+                                                                target="_blank"
+                                                                class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-orange-600 transition-colors">
+                                                                <i class="fa fa-qrcode text-slate-500" style="width: 14px;"></i>
+                                                                <span>Cetak Label QR</span>
+                                                            </a>
+                                                        @endcan
+
                                                         @can('update', $item)
                                                             <a href="{{ route('admin.inventaris.aset.edit', $item) }}"
                                                                 class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition-colors">
@@ -371,8 +467,421 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <form id="printSelectedForm" method="GET" action="{{ route('admin.inventaris.aset.print-labels') }}" target="_blank" class="hidden">
+                        <div id="printSelectedInputs"></div>
+                    </form>
                 @endif
+                </div>
+
+                <!-- TAB 2: STATISTIK PER BARANG -->
+                <div id="tabPaneBarang" class="{{ $activeTab === 'barang' ? '' : 'hidden' }}">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-700">
+                                Rekap Jumlah &amp; Kondisi per Barang ({{ $hasActiveFilter ? 'Sesuai Filter Aktif' : 'Seluruh Ruangan' }})
+                            </div>
+                            <div class="text-xs text-slate-400 mt-0.5">
+                                Menampilkan total unit beserta rincian kondisi masing-masing jenis barang.
+                            </div>
+                        </div>
+
+                        @if ($barangStats->isNotEmpty())
+                            <div class="w-full sm:w-64">
+                                <input type="text" id="barangStatSearch"
+                                    placeholder="Cari kode atau nama barang..."
+                                    class="form-control text-xs">
+                            </div>
+                        @endif
+                    </div>
+
+                    @if ($barangStats->isEmpty())
+                        <div class="py-12 px-4 text-center text-sm text-slate-400">
+                            <i class="fa fa-chart-bar text-2xl mb-2 block text-slate-300"></i>
+                            Belum ada data statistik barang untuk filter yang dipilih.
+                        </div>
+                    @else
+                        <div class="table-responsive">
+                            <table class="mb-0 table table-hover" id="barangStatsTable">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 5%;">No</th>
+                                        <th>Barang</th>
+                                        <th class="text-center">Total Unit</th>
+                                        <th class="text-center">Baik</th>
+                                        <th class="text-center">Rusak Ringan</th>
+                                        <th class="text-center">Rusak Berat</th>
+                                        <th class="text-center">Hilang</th>
+                                        <th style="width: 12%; text-align: center;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($barangStats as $stat)
+                                        @php
+                                            $detailFilterUrl = route('admin.inventaris.aset.index', array_merge(
+                                                array_filter($filters, fn (mixed $value): bool => filled($value)),
+                                                [
+                                                    'data_barang_id' => $stat['data_barang_id'],
+                                                    'tab' => 'unit',
+                                                ]
+                                            ));
+                                        @endphp
+                                        <tr data-barang-search="{{ strtolower($stat['kode_barang'] . ' ' . $stat['nama_barang'] . ' ' . $stat['kategori_nama']) }}">
+                                            <td class="text-slate-500">{{ $loop->iteration }}</td>
+                                            <td>
+                                                <div class="font-semibold text-slate-800">{{ $stat['nama_barang'] }}</div>
+                                                <div class="text-xs text-slate-500 mt-0.5">
+                                                    {{ $stat['kode_barang'] }} &bull; {{ $stat['kategori_nama'] }}
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-800">
+                                                    {{ number_format($stat['total']) }} {{ $stat['satuan'] }}
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                @if ($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_BAIK] > 0)
+                                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                                        {{ number_format($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_BAIK]) }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-xs text-slate-400">0</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-center">
+                                                @if ($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_RUSAK_RINGAN] > 0)
+                                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                                                        {{ number_format($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_RUSAK_RINGAN]) }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-xs text-slate-400">0</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-center">
+                                                @if ($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_RUSAK_BERAT] > 0)
+                                                    <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                                                        {{ number_format($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_RUSAK_BERAT]) }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-xs text-slate-400">0</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-center">
+                                                @if ($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_HILANG] > 0)
+                                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-500/20">
+                                                        {{ number_format($stat[\App\Models\Admin\Inventaris\Aset::KONDISI_HILANG]) }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-xs text-slate-400">0</span>
+                                                @endif
+                                            </td>
+                                            <td class="text-center">
+                                                <a href="{{ $detailFilterUrl }}"
+                                                    class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 transition-colors">
+                                                    <i class="fa fa-eye"></i>
+                                                    <span>Lihat Unit</span>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
     </div>
+
+    <!-- Modal Aksi Massal -->
+    @if ($hasActiveFilter)
+        <div id="bulkActionModal"
+            class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4"
+            aria-hidden="true">
+            <div class="w-full max-w-lg modal-content">
+                <div class="modal-header flex items-center justify-between">
+                    <div>
+                        <h3 class="modal-title m-0">Ubah / Pindah Unit Massal</h3>
+                        <p class="text-xs text-slate-500 mt-0.5 mb-0">
+                            Terapkan perubahan ruangan, kondisi, atau status ke <strong id="bulkModalCount">0</strong> unit terpilih.
+                        </p>
+                    </div>
+                    <button type="button" id="closeBulkModalBtn"
+                        class="flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-transparent text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer">
+                        <i class="fa fa-times"></i>
+                    </button>
+                </div>
+
+                <form method="POST" action="{{ route('admin.inventaris.aset.bulk-action') }}" id="bulkActionForm">
+                    @csrf
+                    <div id="bulkSelectedInputs"></div>
+                    <input type="hidden" name="filter_ruangan_id" value="{{ $filters['ruangan_id'] ?? '' }}">
+                    <input type="hidden" name="filter_data_barang_id" value="{{ $filters['data_barang_id'] ?? '' }}">
+                    <input type="hidden" name="filter_kondisi" value="{{ $filters['kondisi'] ?? '' }}">
+                    <input type="hidden" name="filter_status" value="{{ $filters['status'] ?? '' }}">
+
+                    <div class="modal-body space-y-3.5">
+                        <div>
+                            <label for="bulk_ruangan_id" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Pindahkan ke Ruangan (Opsional)
+                            </label>
+                            <select name="ruangan_id" id="bulk_ruangan_id"
+                                data-placeholder="-- Jangan Ubah Ruangan --"
+                                data-allow-clear="true"
+                                class="form-control select2">
+                                <option value="">-- Jangan Ubah Ruangan --</option>
+                                @foreach ($ruanganOptions as $ruanganOption)
+                                    <option value="{{ $ruanganOption->id }}">
+                                        {{ $ruanganOption->kode_ruangan }} - {{ $ruanganOption->nama_ruangan }} ({{ $ruanganOption->gedung?->nama_gedung ?? '-' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="bulk_kondisi" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Ubah Kondisi (Opsional)
+                                </label>
+                                <select name="kondisi" id="bulk_kondisi"
+                                    data-placeholder="-- Jangan Ubah Kondisi --"
+                                    data-allow-clear="true"
+                                    class="form-control select2">
+                                    <option value="">-- Jangan Ubah Kondisi --</option>
+                                    @foreach ($kondisiOptions as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="bulk_status" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Ubah Status (Opsional)
+                                </label>
+                                <select name="status" id="bulk_status"
+                                    data-placeholder="-- Jangan Ubah Status --"
+                                    data-allow-clear="true"
+                                    class="form-control select2">
+                                    <option value="">-- Jangan Ubah Status --</option>
+                                    @foreach ($statusOptions as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="bulk_catatan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Catatan Perubahan / Mutasi (Opsional)
+                            </label>
+                            <textarea name="catatan" id="bulk_catatan" rows="2" maxlength="500"
+                                placeholder="Contoh: Mutasi semester genap atau dikirim ke bengkel perbaikan"
+                                class="form-control"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" id="cancelBulkModalBtn"
+                            class="btn btn-outline-secondary text-xs font-semibold px-4 py-2" style="border-radius: 10px;">
+                            Batal
+                        </button>
+                        <button type="submit"
+                            class="btn text-white shadow-sm text-xs font-semibold px-4 py-2"
+                            style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 10px;">
+                            <i class="fa fa-save mr-1.5"></i> Terapkan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+@endsection
+
+@section('js')
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 1. Tab Switcher (Daftar Unit Aset vs Statistik per Barang)
+            const tabButtons = document.querySelectorAll('.aset-tab-btn');
+            const tabPaneUnit = document.getElementById('tabPaneUnit');
+            const tabPaneBarang = document.getElementById('tabPaneBarang');
+            const activeTabInput = document.getElementById('activeTabInput');
+            const tabHeaderHint = document.getElementById('tabHeaderHint');
+
+            function setActiveTab(tab) {
+                const isBarang = tab === 'barang';
+
+                if (tabPaneUnit) {
+                    tabPaneUnit.classList.toggle('hidden', isBarang);
+                }
+                if (tabPaneBarang) {
+                    tabPaneBarang.classList.toggle('hidden', !isBarang);
+                }
+                if (activeTabInput) {
+                    activeTabInput.value = isBarang ? 'barang' : 'unit';
+                }
+                if (tabHeaderHint) {
+                    tabHeaderHint.textContent = isBarang
+                        ? '{{ number_format($barangStats->count()) }} jenis barang tercatat'
+                        : 'Menunggu filter';
+                }
+
+                tabButtons.forEach(function(btn) {
+                    const isCurrent = btn.getAttribute('data-aset-tab') === (isBarang ? 'barang' : 'unit');
+                    btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+                    btn.classList.toggle('bg-white', isCurrent);
+                    btn.classList.toggle('text-slate-800', isCurrent);
+                    btn.classList.toggle('shadow-xs', isCurrent);
+                    btn.classList.toggle('bg-transparent', !isCurrent);
+                    btn.classList.toggle('text-slate-500', !isCurrent);
+                });
+            }
+
+            tabButtons.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    setActiveTab(btn.getAttribute('data-aset-tab') || 'unit');
+                });
+            });
+
+            // 2. Pencarian Cepat di Tab Statistik per Barang
+            const barangStatSearch = document.getElementById('barangStatSearch');
+            if (barangStatSearch) {
+                barangStatSearch.addEventListener('input', function() {
+                    const keyword = barangStatSearch.value.trim().toLowerCase();
+                    document.querySelectorAll('#barangStatsTable tbody tr').forEach(function(row) {
+                        const haystack = row.getAttribute('data-barang-search') || '';
+                        row.classList.toggle('hidden', keyword !== '' && !haystack.includes(keyword));
+                    });
+                });
+            }
+
+            // 3. Aksi Massal & Checkbox DataTables di Tab Daftar Unit
+            const selectedIds = new Set();
+            const bulkBar = document.getElementById('asetBulkBar');
+            const countEl = document.getElementById('asetSelectedCount');
+            const modalCountEl = document.getElementById('bulkModalCount');
+            const selectAllCheckbox = document.getElementById('selectAllAsets');
+            const modalEl = document.getElementById('bulkActionModal');
+
+            function getVisibleCheckboxes() {
+                if (window.jQuery && $.fn.dataTable && $.fn.dataTable.isDataTable('#myTable2')) {
+                    return $('#myTable2').DataTable().rows({ page: 'current' }).nodes().to$().find('.aset-checkbox').toArray();
+                }
+
+                return Array.from(document.querySelectorAll('.aset-checkbox'));
+            }
+
+            function syncToolbar() {
+                const count = selectedIds.size;
+                if (countEl) {
+                    countEl.textContent = String(count);
+                }
+                if (modalCountEl) {
+                    modalCountEl.textContent = String(count);
+                }
+                if (bulkBar) {
+                    bulkBar.classList.toggle('hidden', count === 0);
+                }
+
+                const visibleCheckboxes = getVisibleCheckboxes();
+                if (selectAllCheckbox && visibleCheckboxes.length > 0) {
+                    const allChecked = visibleCheckboxes.every((cb) => selectedIds.has(cb.value));
+                    selectAllCheckbox.checked = allChecked;
+                } else if (selectAllCheckbox) {
+                    selectAllCheckbox.checked = false;
+                }
+            }
+
+            document.addEventListener('change', function(event) {
+                const checkbox = event.target.closest('.aset-checkbox');
+                if (checkbox) {
+                    if (checkbox.checked) {
+                        selectedIds.add(checkbox.value);
+                    } else {
+                        selectedIds.delete(checkbox.value);
+                    }
+                    syncToolbar();
+                    return;
+                }
+
+                if (event.target === selectAllCheckbox) {
+                    getVisibleCheckboxes().forEach(function(cb) {
+                        cb.checked = selectAllCheckbox.checked;
+                        if (selectAllCheckbox.checked) {
+                            selectedIds.add(cb.value);
+                        } else {
+                            selectedIds.delete(cb.value);
+                        }
+                    });
+                    syncToolbar();
+                }
+            });
+
+            if (window.jQuery && $('#myTable2').length) {
+                $('#myTable2').on('draw.dt', function() {
+                    getVisibleCheckboxes().forEach(function(cb) {
+                        cb.checked = selectedIds.has(cb.value);
+                    });
+                    syncToolbar();
+                });
+            }
+
+            function appendHiddenIds(containerId) {
+                const container = document.getElementById(containerId);
+                if (!container) {
+                    return;
+                }
+                container.innerHTML = '';
+                selectedIds.forEach(function(id) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'aset_ids[]';
+                    input.value = id;
+                    container.appendChild(input);
+                });
+            }
+
+            function openModal() {
+                if (!modalEl || selectedIds.size === 0) {
+                    return;
+                }
+                appendHiddenIds('bulkSelectedInputs');
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+            }
+
+            function closeModal() {
+                if (!modalEl) {
+                    return;
+                }
+                modalEl.classList.add('hidden');
+                modalEl.classList.remove('flex');
+            }
+
+            document.getElementById('openBulkModalBtn')?.addEventListener('click', openModal);
+            document.getElementById('closeBulkModalBtn')?.addEventListener('click', closeModal);
+            document.getElementById('cancelBulkModalBtn')?.addEventListener('click', closeModal);
+
+            modalEl?.addEventListener('click', function(event) {
+                if (event.target === modalEl) {
+                    closeModal();
+                }
+            });
+
+            document.getElementById('clearSelectedBtn')?.addEventListener('click', function() {
+                selectedIds.clear();
+                document.querySelectorAll('.aset-checkbox').forEach(function(cb) {
+                    cb.checked = false;
+                });
+                syncToolbar();
+            });
+
+            document.getElementById('printSelectedLabelsBtn')?.addEventListener('click', function() {
+                if (selectedIds.size === 0) {
+                    return;
+                }
+                appendHiddenIds('printSelectedInputs');
+                document.getElementById('printSelectedForm')?.submit();
+            });
+        });
+    </script>
 @endsection

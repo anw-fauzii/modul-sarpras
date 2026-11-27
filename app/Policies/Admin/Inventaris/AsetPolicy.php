@@ -14,6 +14,11 @@ class AsetPolicy
         return $user->hasRole(self::ROLE_SUPER_ADMIN);
     }
 
+    public function view(User $user, Aset $aset): bool
+    {
+        return $user->hasRole(self::ROLE_SUPER_ADMIN);
+    }
+
     public function create(User $user): bool
     {
         return $user->hasRole(self::ROLE_SUPER_ADMIN);
@@ -24,9 +29,13 @@ class AsetPolicy
         return $user->hasRole(self::ROLE_SUPER_ADMIN);
     }
 
+    public function bulkUpdate(User $user): bool
+    {
+        return $user->hasRole(self::ROLE_SUPER_ADMIN);
+    }
+
     public function delete(User $user, Aset $aset): bool
     {
         return $user->hasRole(self::ROLE_SUPER_ADMIN);
     }
 }
-

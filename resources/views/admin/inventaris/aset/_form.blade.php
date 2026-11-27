@@ -159,6 +159,23 @@
             @enderror
         </div>
     </div>
+
+    @if ($isEdit)
+        <div class="col-md-12">
+            <div class="position-relative form-group">
+                <label for="catatan">Catatan Perubahan / Mutasi (Riwayat)</label>
+                <input name="catatan" id="catatan" type="text" maxlength="500"
+                    placeholder="Contoh: Dipindah dari Ruang Guru, atau Engsel kursi diperbaiki (Opsional)"
+                    class="form-control @error('catatan') border-red-500 @enderror"
+                    value="{{ old('catatan') }}">
+                @error('catatan')
+                    <div class="text-danger mt-1" style="font-style: italic; font-size: 0.75rem;">
+                        {{ strtolower($message) }}
+                    </div>
+                @enderror
+            </div>
+        </div>
+    @endif
 </div>
 
 <div class="form-group mb-0">

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Table('sarpras_aset')]
@@ -120,5 +121,14 @@ class Aset extends Model
     {
         return $this->belongsTo(Ruangan::class, 'ruangan_id');
     }
-}
 
+    /**
+     * @return HasMany<RiwayatAset, $this>
+     */
+    public function riwayats(): HasMany
+    {
+        return $this->hasMany(RiwayatAset::class, 'aset_id')
+            ->latest('created_at')
+            ->latest('id');
+    }
+}

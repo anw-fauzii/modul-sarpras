@@ -38,7 +38,7 @@ class UpdateAsetRequest extends FormRequest
                 'regex:/^[A-Za-z0-9._-]+$/',
                 $uniqueKode,
             ],
+            'catatan' => ['nullable', 'string', 'max:500'],
         ]);
     }
 }
-

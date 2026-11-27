@@ -15,9 +15,11 @@ trait HasAsetValidation
     {
         $kode = $this->input('kode_inventaris');
         $keterangan = $this->input('keterangan');
+        $catatan = $this->input('catatan');
 
         $payload = [
             'keterangan' => is_string($keterangan) && trim($keterangan) !== '' ? trim($keterangan) : null,
+            'catatan' => is_string($catatan) && trim($catatan) !== '' ? trim($catatan) : null,
         ];
 
         if ($this->has('kode_inventaris')) {
@@ -113,6 +115,7 @@ trait HasAsetValidation
             'status.required' => 'Status aset wajib dipilih.',
             'status.in' => 'Status aset tidak valid.',
             'keterangan.max' => 'Keterangan maksimal 2000 karakter.',
+            'catatan.max' => 'Catatan perubahan maksimal 500 karakter.',
         ];
     }
 
@@ -130,7 +133,7 @@ trait HasAsetValidation
             'kondisi' => 'kondisi',
             'status' => 'status',
             'keterangan' => 'keterangan',
+            'catatan' => 'catatan perubahan',
         ];
     }
 }
-

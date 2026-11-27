@@ -3,12 +3,15 @@
 namespace App\Services\Admin\Inventaris;
 
 use App\Models\Admin\Inventaris\Aset;
+use App\Models\Admin\Inventaris\RiwayatAset;
 use App\Models\Admin\Master\DataBarang;
 use App\Models\Admin\Master\Kategori;
 use App\Models\Admin\Master\Ruangan;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -99,6 +102,81 @@ class AsetService
     }
 
     /**
+     * Ambil rekap statistik jumlah dan kondisi unit dikelompokkan per data barang (anti N+1).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getRekapPerBarang(array $filters = []): Collection
+    {
+        $query = Aset::query();
+        $this->applyFilters($query, $filters);
+
+        $aggregated = $query
+            ->selectRaw('data_barang_id')
+            ->selectRaw('COUNT(*) as total_unit')
+            ->selectRaw('SUM(CASE WHEN kondisi = ? THEN 1 ELSE 0 END) as total_baik', [Aset::KONDISI_BAIK])
+            ->selectRaw('SUM(CASE WHEN kondisi = ? THEN 1 ELSE 0 END) as total_rusak_ringan', [Aset::KONDISI_RUSAK_RINGAN])
+            ->selectRaw('SUM(CASE WHEN kondisi = ? THEN 1 ELSE 0 END) as total_rusak_berat', [Aset::KONDISI_RUSAK_BERAT])
+            ->selectRaw('SUM(CASE WHEN kondisi = ? THEN 1 ELSE 0 END) as total_hilang', [Aset::KONDISI_HILANG])
+            ->groupBy('data_barang_id')
+            ->get()
+            ->keyBy('data_barang_id');
+
+        if ($aggregated->isEmpty()) {
+            return collect();
+        }
+
+        $barangs = DataBarang::query()
+            ->with('kategori')
+            ->whereIn('id', $aggregated->keys()->all())
+            ->orderBy('nama_barang')
+            ->get(['id', 'kategori_id', 'kode_barang', 'nama_barang', 'satuan']);
+
+        return self::formatRekapPerBarang($barangs, $aggregated);
+    }
+
+    /**
+     * Format hasil agregasi stok unit per data barang untuk ditampilkan pada tab statistik barang.
+     *
+     * @param  iterable<int, DataBarang>  $barangs
+     * @param  Collection<int|string, mixed>  $aggregated
+     * @return Collection<int, array<string, mixed>>
+     */
+    public static function formatRekapPerBarang(iterable $barangs, Collection $aggregated): Collection
+    {
+        $rows = [];
+
+        foreach ($barangs as $barang) {
+            $stat = $aggregated->get($barang->id);
+            $total = (int) data_get($stat, 'total_unit', 0);
+
+            if ($total <= 0) {
+                continue;
+            }
+
+            $rusakRingan = (int) data_get($stat, 'total_rusak_ringan', 0);
+            $rusakBerat = (int) data_get($stat, 'total_rusak_berat', 0);
+
+            $rows[] = [
+                'data_barang_id' => $barang->id,
+                'kode_barang' => $barang->kode_barang,
+                'nama_barang' => $barang->nama_barang,
+                'kategori_nama' => $barang->kategori?->nama ?? '-',
+                'satuan' => $barang->satuan,
+                'total' => $total,
+                Aset::KONDISI_BAIK => (int) data_get($stat, 'total_baik', 0),
+                Aset::KONDISI_RUSAK_RINGAN => $rusakRingan,
+                Aset::KONDISI_RUSAK_BERAT => $rusakBerat,
+                'rusak_total' => $rusakRingan + $rusakBerat,
+                Aset::KONDISI_HILANG => (int) data_get($stat, 'total_hilang', 0),
+            ];
+        }
+
+        return collect($rows)->values();
+    }
+
+    /**
      * Ambil daftar master barang berkategori Aset Tetap untuk dropdown Select2.
      *
      * @return EloquentCollection<int, DataBarang>
@@ -137,17 +215,19 @@ class AsetService
     }
 
     /**
-     * Buat satu atau banyak unit aset sekaligus dengan penomoran otomatis {KODE_BARANG}.{TAHUN}.{0001}.
+     * Buat satu atau banyak unit aset sekaligus dengan penomoran otomatis {KODE_BARANG}.{TAHUN}.{0001}
+     * serta mencatat riwayat registrasi awal unit.
      *
      * @param  array<string, mixed>  $data
      * @return EloquentCollection<int, Aset>
      */
-    public function storeBulk(array $data): EloquentCollection
+    public function storeBulk(array $data, ?int $actorId = null): EloquentCollection
     {
         $tahun = (int) ($data['tahun'] ?? now()->year);
         $jumlahUnit = max(1, (int) ($data['jumlah_unit'] ?? 1));
+        $userId = $actorId ?? Auth::id();
 
-        return DB::transaction(function () use ($data, $tahun, $jumlahUnit): EloquentCollection {
+        return DB::transaction(function () use ($data, $tahun, $jumlahUnit, $userId): EloquentCollection {
             $dataBarang = DataBarang::query()
                 ->with('kategori')
                 ->findOrFail((int) $data['data_barang_id']);
@@ -176,6 +256,18 @@ class AsetService
                     'kondisi' => $data['kondisi'] ?? Aset::KONDISI_BAIK,
                     'status' => $data['status'] ?? Aset::STATUS_AKTIF,
                     'keterangan' => $data['keterangan'] ?? null,
+                ]);
+
+                RiwayatAset::create([
+                    'aset_id' => $aset->id,
+                    'user_id' => $userId,
+                    'jenis_aktivitas' => RiwayatAset::AKTIVITAS_REGISTRASI,
+                    'ruangan_baru_id' => $aset->ruangan_id,
+                    'kondisi_baru' => $aset->kondisi,
+                    'status_baru' => $aset->status,
+                    'catatan' => $jumlahUnit > 1
+                        ? "Registrasi massal ({$jumlahUnit} unit)"
+                        : ($data['keterangan'] ?? 'Registrasi unit awal'),
                 ]);
 
                 $created->push($aset);
@@ -213,13 +305,17 @@ class AsetService
     }
 
     /**
-     * Perbarui data unit aset individual.
+     * Perbarui data unit aset individual sekaligus mencatat log perubahan ke riwayat aset.
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Aset $aset, array $data): Aset
+    public function update(Aset $aset, array $data, ?int $actorId = null): Aset
     {
-        return DB::transaction(function () use ($aset, $data): Aset {
+        $userId = $actorId ?? Auth::id();
+
+        return DB::transaction(function () use ($aset, $data, $userId): Aset {
+            $before = $aset->only(['data_barang_id', 'ruangan_id', 'kode_inventaris', 'kondisi', 'status', 'keterangan']);
+
             $aset->update([
                 'data_barang_id' => (int) $data['data_barang_id'],
                 'ruangan_id' => (int) $data['ruangan_id'],
@@ -229,16 +325,245 @@ class AsetService
                 'keterangan' => $data['keterangan'] ?? null,
             ]);
 
-            return $aset->refresh();
+            $updated = $aset->refresh();
+            $after = $updated->only(['data_barang_id', 'ruangan_id', 'kode_inventaris', 'kondisi', 'status', 'keterangan']);
+
+            $this->recordChanges($updated, $before, $after, $userId, $data['catatan'] ?? null);
+
+            return $updated;
         });
     }
 
     /**
-     * Soft delete unit aset.
+     * Jalankan mutasi ruangan atau perubahan kondisi/status massal dengan audit trail lengkap.
+     *
+     * @param  array<string, mixed>  $data
      */
-    public function delete(Aset $aset): bool
+    public function bulkUpdate(array $data, ?int $actorId = null): int
     {
-        return DB::transaction(fn (): bool => (bool) $aset->delete());
+        $userId = $actorId ?? Auth::id();
+        $asetIds = array_values(array_unique(array_map('intval', $data['aset_ids'] ?? [])));
+
+        if ($asetIds === []) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($data, $asetIds, $userId): int {
+            $asets = Aset::query()
+                ->whereIn('id', $asetIds)
+                ->lockForUpdate()
+                ->get();
+
+            $updatedCount = 0;
+
+            foreach ($asets as $aset) {
+                $before = $aset->only(['data_barang_id', 'ruangan_id', 'kode_inventaris', 'kondisi', 'status', 'keterangan']);
+                $attributes = [];
+
+                if (filled($data['ruangan_id'] ?? null) && (int) $data['ruangan_id'] !== (int) $aset->ruangan_id) {
+                    $attributes['ruangan_id'] = (int) $data['ruangan_id'];
+                }
+
+                if (filled($data['kondisi'] ?? null) && $data['kondisi'] !== $aset->kondisi) {
+                    $attributes['kondisi'] = $data['kondisi'];
+                }
+
+                if (filled($data['status'] ?? null) && $data['status'] !== $aset->status) {
+                    $attributes['status'] = $data['status'];
+                }
+
+                if ($attributes === []) {
+                    continue;
+                }
+
+                $aset->update($attributes);
+                $updated = $aset->refresh();
+                $after = $updated->only(['data_barang_id', 'ruangan_id', 'kode_inventaris', 'kondisi', 'status', 'keterangan']);
+
+                $this->recordChanges($updated, $before, $after, $userId, $data['catatan'] ?? null);
+                $updatedCount++;
+            }
+
+            return $updatedCount;
+        });
+    }
+
+    /**
+     * Soft delete unit aset beserta pencatatan log penghapusan.
+     */
+    public function delete(Aset $aset, ?int $actorId = null): bool
+    {
+        $userId = $actorId ?? Auth::id();
+
+        return DB::transaction(function () use ($aset, $userId): bool {
+            RiwayatAset::create([
+                'aset_id' => $aset->id,
+                'user_id' => $userId,
+                'jenis_aktivitas' => RiwayatAset::AKTIVITAS_PENGHAPUSAN,
+                'ruangan_lama_id' => $aset->ruangan_id,
+                'kondisi_lama' => $aset->kondisi,
+                'status_lama' => $aset->status,
+                'catatan' => 'Unit aset dihapus (soft delete)',
+            ]);
+
+            return (bool) $aset->delete();
+        });
+    }
+
+    /**
+     * Muat detail lengkap unit aset beserta seluruh riwayat dan relasinya (anti N+1).
+     */
+    public function loadDetail(Aset $aset): Aset
+    {
+        return $aset->loadMissing([
+            'dataBarang.kategori',
+            'ruangan.gedung',
+            'riwayats.user',
+            'riwayats.ruanganLama.gedung',
+            'riwayats.ruanganBaru.gedung',
+        ]);
+    }
+
+    /**
+     * Ambil daftar unit aset untuk pencetakan label stiker QR (baik terpilih maupun berdasar filter).
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  array<int, int>  $asetIds
+     * @return EloquentCollection<int, Aset>
+     */
+    public function getForLabels(array $filters = [], array $asetIds = []): EloquentCollection
+    {
+        if ($asetIds !== []) {
+            return Aset::query()
+                ->with(['dataBarang.kategori', 'ruangan.gedung'])
+                ->whereIn('id', $asetIds)
+                ->orderBy('kode_inventaris')
+                ->get();
+        }
+
+        return $this->listAll($filters);
+    }
+
+    /**
+     * Rekap daftar unit aset menjadi ringkasan per jenis barang untuk Kartu Inventaris Ruangan (KIR).
+     *
+     * @param  iterable<int, Aset>  $asets
+     * @return Collection<int, array<string, mixed>>
+     */
+    public static function summarizeForKir(iterable $asets): Collection
+    {
+        $grouped = [];
+
+        foreach ($asets as $aset) {
+            $barangId = (int) $aset->data_barang_id;
+
+            if (! isset($grouped[$barangId])) {
+                $grouped[$barangId] = [
+                    'kode_barang' => $aset->dataBarang?->kode_barang ?? '-',
+                    'nama_barang' => $aset->dataBarang?->nama_barang ?? '-',
+                    'kategori_nama' => $aset->dataBarang?->kategori?->nama ?? '-',
+                    'satuan' => $aset->dataBarang?->satuan ?? 'Unit',
+                    'total' => 0,
+                    Aset::KONDISI_BAIK => 0,
+                    Aset::KONDISI_RUSAK_RINGAN => 0,
+                    Aset::KONDISI_RUSAK_BERAT => 0,
+                    Aset::KONDISI_HILANG => 0,
+                    'kodes' => [],
+                ];
+            }
+
+            $grouped[$barangId]['total']++;
+
+            if (array_key_exists($aset->kondisi, $grouped[$barangId])) {
+                $grouped[$barangId][$aset->kondisi]++;
+            }
+
+            $grouped[$barangId]['kodes'][] = $aset->kode_inventaris;
+        }
+
+        return collect($grouped)
+            ->sortBy('nama_barang')
+            ->values();
+    }
+
+    /**
+     * Susun payload entri riwayat dari selisih data sebelum dan sesudah pembaruan unit.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @return array<int, array<string, mixed>>
+     */
+    public static function buildUpdateChangePayloads(
+        array $before,
+        array $after,
+        ?int $actorId = null,
+        ?string $catatan = null
+    ): array {
+        $entries = [];
+
+        if ((int) ($before['ruangan_id'] ?? 0) !== (int) ($after['ruangan_id'] ?? 0)) {
+            $entries[] = [
+                'user_id' => $actorId,
+                'jenis_aktivitas' => RiwayatAset::AKTIVITAS_MUTASI_RUANGAN,
+                'ruangan_lama_id' => $before['ruangan_id'] ?? null,
+                'ruangan_baru_id' => $after['ruangan_id'] ?? null,
+                'catatan' => $catatan,
+            ];
+        }
+
+        if (($before['kondisi'] ?? null) !== ($after['kondisi'] ?? null)) {
+            $entries[] = [
+                'user_id' => $actorId,
+                'jenis_aktivitas' => RiwayatAset::AKTIVITAS_PERUBAHAN_KONDISI,
+                'kondisi_lama' => $before['kondisi'] ?? null,
+                'kondisi_baru' => $after['kondisi'] ?? null,
+                'catatan' => $catatan,
+            ];
+        }
+
+        if (($before['status'] ?? null) !== ($after['status'] ?? null)) {
+            $entries[] = [
+                'user_id' => $actorId,
+                'jenis_aktivitas' => RiwayatAset::AKTIVITAS_PERUBAHAN_STATUS,
+                'status_lama' => $before['status'] ?? null,
+                'status_baru' => $after['status'] ?? null,
+                'catatan' => $catatan,
+            ];
+        }
+
+        $metadataChanged = ($before['kode_inventaris'] ?? null) !== ($after['kode_inventaris'] ?? null)
+            || (int) ($before['data_barang_id'] ?? 0) !== (int) ($after['data_barang_id'] ?? 0)
+            || ($before['keterangan'] ?? null) !== ($after['keterangan'] ?? null);
+
+        if ($entries === [] && $metadataChanged) {
+            $entries[] = [
+                'user_id' => $actorId,
+                'jenis_aktivitas' => RiwayatAset::AKTIVITAS_PERUBAHAN_DATA,
+                'catatan' => $catatan ?? 'Pembaruan detail kode atau keterangan unit',
+            ];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    protected function recordChanges(
+        Aset $aset,
+        array $before,
+        array $after,
+        ?int $actorId = null,
+        ?string $catatan = null
+    ): void {
+        $payloads = self::buildUpdateChangePayloads($before, $after, $actorId, $catatan);
+
+        foreach ($payloads as $payload) {
+            RiwayatAset::create(array_merge($payload, [
+                'aset_id' => $aset->id,
+            ]));
+        }
     }
 
     /**

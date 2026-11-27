@@ -90,7 +90,12 @@ Route::middleware(['auth', 'sso.check', 'nocache'])->group(function () {
     Route::prefix('admin/inventaris')
         ->name('admin.inventaris.')
         ->group(function () {
-            Route::resource('aset', AsetController::class)
-                ->except(['show']);
+            Route::post('aset/bulk-action', [AsetController::class, 'bulkAction'])
+                ->name('aset.bulk-action');
+            Route::get('aset/print-kir', [AsetController::class, 'printKir'])
+                ->name('aset.print-kir');
+            Route::get('aset/print-labels', [AsetController::class, 'printLabels'])
+                ->name('aset.print-labels');
+            Route::resource('aset', AsetController::class);
         });
 });

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Inventaris;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Inventaris\BulkActionAsetRequest;
 use App\Http\Requests\Admin\Inventaris\StoreAsetRequest;
 use App\Http\Requests\Admin\Inventaris\UpdateAsetRequest;
 use App\Models\Admin\Inventaris\Aset;
@@ -25,11 +26,16 @@ class AsetController extends Controller
     {
         $filters = $request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']);
         $hasActiveFilter = $this->service->hasActiveFilter($filters);
+        $activeTab = in_array($request->query('tab'), ['unit', 'barang'], true)
+            ? (string) $request->query('tab')
+            : 'unit';
 
         return view('admin.inventaris.aset.index', [
             'asets' => $hasActiveFilter ? $this->service->listAll($filters) : new EloquentCollection,
             'hasActiveFilter' => $hasActiveFilter,
+            'activeTab' => $activeTab,
             'summary' => $this->service->getSummaryStats($filters),
+            'barangStats' => $this->service->getRekapPerBarang($filters),
             'ruanganOptions' => $this->service->getRuanganOptions(activeOnly: false),
             'dataBarangOptions' => $this->service->getDataBarangOptions(),
             'kondisiOptions' => Aset::kondisiOptions(),
@@ -62,6 +68,13 @@ class AsetController extends Controller
             'ruangan_id' => $validated['ruangan_id'],
             'data_barang_id' => $validated['data_barang_id'],
         ])->with('success', $message);
+    }
+
+    public function show(Aset $aset): View
+    {
+        return view('admin.inventaris.aset.show', [
+            'aset' => $this->service->loadDetail($aset),
+        ]);
     }
 
     public function edit(Aset $aset): View
@@ -98,5 +111,67 @@ class AsetController extends Controller
             'ruangan_id' => $ruanganId,
             'data_barang_id' => $dataBarangId,
         ])->with('success', 'Unit aset berhasil dihapus');
+    }
+
+    public function bulkAction(BulkActionAsetRequest $request): RedirectResponse
+    {
+        $this->authorize('bulkUpdate', Aset::class);
+
+        $validated = $request->validated();
+        $updatedCount = $this->service->bulkUpdate($validated);
+
+        $redirectFilters = array_filter([
+            'ruangan_id' => $validated['ruangan_id'] ?? $request->input('filter_ruangan_id'),
+            'data_barang_id' => $request->input('filter_data_barang_id'),
+            'kondisi' => $validated['kondisi'] ?? $request->input('filter_kondisi'),
+            'status' => $validated['status'] ?? $request->input('filter_status'),
+        ], fn (mixed $value): bool => filled($value));
+
+        $message = $updatedCount > 0
+            ? "{$updatedCount} unit aset berhasil diperbarui"
+            : 'Tidak ada perubahan data pada unit aset yang dipilih';
+
+        return redirect()->route('admin.inventaris.aset.index', $redirectFilters)
+            ->with($updatedCount > 0 ? 'success' : 'info', $message);
+    }
+
+    public function printKir(Request $request): View
+    {
+        $this->authorize('viewAny', Aset::class);
+
+        $filters = $request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']);
+        $asets = $this->service->listAll($filters);
+
+        $selectedRuangan = filled($filters['ruangan_id'] ?? null)
+            ? $this->service->getRuanganOptions(activeOnly: false)->firstWhere('id', (int) $filters['ruangan_id'])
+            : null;
+
+        return view('admin.inventaris.aset.print-kir', [
+            'asets' => $asets,
+            'kirRows' => AsetService::summarizeForKir($asets),
+            'summary' => $this->service->getSummaryStats($filters),
+            'selectedRuangan' => $selectedRuangan,
+            'filters' => $filters,
+        ]);
+    }
+
+    public function printLabels(Request $request): View
+    {
+        $this->authorize('viewAny', Aset::class);
+
+        $filters = $request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']);
+        $asetIds = collect((array) $request->input('aset_ids', []))
+            ->filter(fn (mixed $id): bool => is_numeric($id))
+            ->map(fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $asets = $this->service->getForLabels($filters, $asetIds);
+
+        return view('admin.inventaris.aset.print-labels', [
+            'asets' => $asets,
+            'filters' => $filters,
+        ]);
     }
 }
