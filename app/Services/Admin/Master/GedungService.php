@@ -5,13 +5,36 @@ namespace App\Services\Admin\Master;
 use App\Models\Admin\Master\Gedung;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class GedungService
 {
     /**
+     * Ambil seluruh data gedung yang sesuai filter untuk DataTables (anti N+1).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return EloquentCollection<int, Gedung>
+     */
+    public function listAll(array $filters = []): EloquentCollection
+    {
+        return $this->buildListQuery($filters)->get();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     public function paginate(array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->buildListQuery($filters)
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<Gedung>
+     */
+    protected function buildListQuery(array $filters = []): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $status = $filters['status'] ?? null;
@@ -28,9 +51,7 @@ class GedungService
             })
             ->when($status === '1' || $status === '0', fn (Builder $query): Builder => $query->where('is_active', $status === '1'))
             ->orderBy('kode_gedung')
-            ->orderBy('nama_gedung')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('nama_gedung');
     }
 
     /**

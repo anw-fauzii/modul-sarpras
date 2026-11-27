@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\DataMaster\JamKerjaController;
 use App\Http\Controllers\Admin\DataMaster\KaryawanController;
 use App\Http\Controllers\Admin\DataMaster\KategoriController;
 use App\Http\Controllers\Admin\Fasilitas\FasilitasController;
+use App\Http\Controllers\Admin\Inventaris\AsetController;
 use App\Http\Controllers\Admin\Kegiatan\KegiatanLembagaController;
 use App\Http\Controllers\Admin\Master\DataBarangController;
 use App\Http\Controllers\Admin\Master\GedungController;
@@ -82,6 +83,14 @@ Route::middleware(['auth', 'sso.check', 'nocache'])->group(function () {
                 ->except(['show']);
 
             Route::resource('data-barang', DataBarangController::class)
+                ->except(['show']);
+        });
+
+    // Modul Inventaris Aset Tetap
+    Route::prefix('admin/inventaris')
+        ->name('admin.inventaris.')
+        ->group(function () {
+            Route::resource('aset', AsetController::class)
                 ->except(['show']);
         });
 });

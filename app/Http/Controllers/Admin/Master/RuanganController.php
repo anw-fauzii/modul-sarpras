@@ -23,7 +23,7 @@ class RuanganController extends Controller
     public function index(Request $request): View
     {
         return view('admin.master.ruangan.index', [
-            'ruangan' => $this->service->paginate($request->only(['search', 'gedung_id', 'status'])),
+            'ruangan' => $this->service->listAll($request->only(['search', 'gedung_id', 'status'])),
             'gedungOptions' => $this->service->getGedungOptions(),
         ]);
     }
@@ -82,4 +82,3 @@ class RuanganController extends Controller
             ->with('success', "Ruangan berhasil {$status}");
     }
 }
-

@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Policies\Admin\Master\KategoriPolicy;
 use App\Services\Admin\Master\KategoriService;
 use App\Support\SqidCodec;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
@@ -153,13 +153,7 @@ class KategoriBlueprintTest extends TestCase
         ]);
         $kategoriItem->id = 18;
 
-        $paginator = new LengthAwarePaginator(
-            items: collect([$kategoriItem]),
-            total: 1,
-            perPage: 10,
-            currentPage: 1,
-            options: ['path' => route('admin.master.kategori.index')]
-        );
+        $kategoriCollection = new EloquentCollection([$kategoriItem]);
 
         $user = $this->makeMockUser(isSuperAdmin: true);
         $this->be($user);
@@ -167,7 +161,7 @@ class KategoriBlueprintTest extends TestCase
         $sqid = SqidCodec::encode(18);
 
         $indexHtml = view('admin.master.kategori.index', [
-            'kategori' => $paginator,
+            'kategori' => $kategoriCollection,
         ])->render();
 
         $this->assertStringContainsString('Kategori', $indexHtml);
@@ -227,15 +221,9 @@ class KategoriBlueprintTest extends TestCase
         $kategori->id = 23;
 
         $mockService = Mockery::mock(KategoriService::class);
-        $mockService->shouldReceive('paginate')
+        $mockService->shouldReceive('listAll')
             ->once()
-            ->andReturn(new LengthAwarePaginator(
-                items: collect([$kategori]),
-                total: 1,
-                perPage: 10,
-                currentPage: 1,
-                options: ['path' => route('admin.master.kategori.index')]
-            ));
+            ->andReturn(new EloquentCollection([$kategori]));
         $this->app->instance(KategoriService::class, $mockService);
 
         $superAdmin = $this->makeMockUser(isSuperAdmin: true);

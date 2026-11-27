@@ -34,6 +34,7 @@
             $showAdminMenus = $authUser === null || $isSuperAdmin;
             $isDashboardActive = request()->routeIs('home');
             $isMasterSarprasActive = request()->routeIs('admin.master.*');
+            $isInventarisAsetActive = request()->routeIs('admin.inventaris.aset.*');
             $menuActiveClass = 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-md shadow-orange-600/30';
             $menuInactiveClass = 'text-slate-300 hover:text-white hover:bg-slate-800/80';
             $menuIconActiveClass = 'text-white';
@@ -128,6 +129,22 @@
                             </div>
                         </div>
                     @endforeach
+
+                    <!-- Inventaris Aset -->
+                    <div class="relative group/tooltip">
+                        <a href="{{ route('admin.inventaris.aset.index') }}"
+                            class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isInventarisAsetActive ? $menuActiveClass : $menuInactiveClass }}">
+                            <div class="flex items-center gap-3">
+                                <svg class="h-4 w-4 shrink-0 {{ $isInventarisAsetActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                                </svg>
+                                <span class="menu-text">Inventaris Aset</span>
+                            </div>
+                        </a>
+                        <div class="sidebar-tooltip">Inventaris Aset</div>
+                    </div>
                 @endif
             </nav>
         </div>

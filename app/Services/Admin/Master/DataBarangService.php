@@ -11,16 +11,38 @@ use Illuminate\Database\Eloquent\Collection;
 class DataBarangService
 {
     /**
+     * Ambil seluruh data barang yang sesuai filter untuk DataTables (anti N+1).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, DataBarang>
+     */
+    public function listAll(array $filters = []): Collection
+    {
+        return $this->buildListQuery($filters)->get();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     public function paginate(array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->buildListQuery($filters)
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<DataBarang>
+     */
+    protected function buildListQuery(array $filters = []): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $kategoriId = $filters['kategori_id'] ?? null;
 
         return DataBarang::query()
             ->with(['kategori'])
-            ->when(method_exists(DataBarang::class, 'inventaris'), fn (Builder $query): Builder => $query->withCount('inventaris'))
+            ->when(method_exists(DataBarang::class, 'asets'), fn (Builder $query): Builder => $query->withCount('asets'))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $keyword = "%{$search}%";
                 $query->where(function (Builder $nested) use ($keyword): void {
@@ -35,9 +57,7 @@ class DataBarangService
             })
             ->when($kategoriId !== null && $kategoriId !== '', fn (Builder $query): Builder => $query->where('kategori_id', (int) $kategoriId))
             ->orderBy('kode_barang')
-            ->orderBy('nama_barang')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('nama_barang');
     }
 
     /**
@@ -70,10 +90,10 @@ class DataBarangService
 
     public function delete(DataBarang $dataBarang): bool
     {
-        if (method_exists($dataBarang, 'inventaris')) {
-            $hasRelated = array_key_exists('inventaris_count', $dataBarang->getAttributes())
-                ? (int) $dataBarang->getAttribute('inventaris_count') > 0
-                : $dataBarang->inventaris()->exists();
+        if (method_exists($dataBarang, 'asets')) {
+            $hasRelated = array_key_exists('asets_count', $dataBarang->getAttributes())
+                ? (int) $dataBarang->getAttribute('asets_count') > 0
+                : $dataBarang->asets()->exists();
 
             if ($hasRelated) {
                 return false;
@@ -83,4 +103,3 @@ class DataBarangService
         return (bool) $dataBarang->delete();
     }
 }
-

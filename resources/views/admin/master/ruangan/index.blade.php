@@ -36,7 +36,6 @@
         <!-- MAIN CARD -->
         <div class="main-card card mb-3">
             <div class="card-body">
-
                 <!-- Tabel Data -->
                 <div class="table-responsive">
                     <table class="mb-0 table table-hover table-striped" id="myTable2">
@@ -53,9 +52,9 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($ruangan as $index => $item)
+                            @foreach ($ruangan as $item)
                                 <tr>
-                                    <td>{{ ($ruangan->firstItem() ?? 1) + $index }}</td>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td><strong>{{ $item->kode_ruangan }}</strong></td>
                                     <td>
                                         {{ $item->nama_ruangan }}
@@ -140,27 +139,10 @@
                                         @endcanany
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="8" class="text-center text-muted py-4">
-                                        <i class="fa fa-info-circle mr-1"></i> Belum ada data ruangan tersimpan.
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
-
-                @if ($ruangan->hasPages())
-                    <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="small text-muted">
-                            Menampilkan {{ $ruangan->firstItem() }} s/d {{ $ruangan->lastItem() }} dari {{ $ruangan->total() }} data
-                        </div>
-                        <div>
-                            {{ $ruangan->links() }}
-                        </div>
-                    </div>
-                @endif
             </div>
         </div>
     </div>

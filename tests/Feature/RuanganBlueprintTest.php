@@ -134,13 +134,7 @@ class RuanganBlueprintTest extends TestCase
 
     public function test_ruangan_service_blocks_delete_when_related_count_exists(): void
     {
-        $ruangan = new class extends Ruangan
-        {
-            public function asets(): void
-            {
-                // Placeholder relasi untuk verifikasi proteksi delete di RuanganService.
-            }
-        };
+        $ruangan = new Ruangan;
         $ruangan->id = 11;
         $ruangan->nama_ruangan = 'Ruang Server';
         $ruangan->setRawAttributes([
@@ -271,15 +265,9 @@ class RuanganBlueprintTest extends TestCase
         $ruangan->setRelation('gedung', $gedung);
 
         $mockService = Mockery::mock(RuanganService::class);
-        $mockService->shouldReceive('paginate')
+        $mockService->shouldReceive('listAll')
             ->once()
-            ->andReturn(new LengthAwarePaginator(
-                items: collect([$ruangan]),
-                total: 1,
-                perPage: 10,
-                currentPage: 1,
-                options: ['path' => route('admin.master.ruangan.index')]
-            ));
+            ->andReturn(new EloquentCollection([$ruangan]));
         $mockService->shouldReceive('getGedungOptions')
             ->once()
             ->andReturn(new EloquentCollection([$gedung]));

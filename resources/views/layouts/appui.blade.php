@@ -102,6 +102,7 @@
                     info: "Menampilkan _START_ s/d _END_ dari _TOTAL_ data",
                     infoEmpty: "Data tidak ditemukan",
                     infoFiltered: "(disaring dari _MAX_ total data)",
+                    emptyTable: "Belum ada data tersimpan",
                     zeroRecords: "Tidak ada data yang sesuai",
                     paginate: {
                         first: "«",

@@ -23,7 +23,7 @@ class GedungController extends Controller
     public function index(Request $request): View
     {
         return view('admin.master.gedung.index', [
-            'gedung' => $this->service->paginate($request->only(['search', 'status'])),
+            'gedung' => $this->service->listAll($request->only(['search', 'status'])),
         ]);
     }
 

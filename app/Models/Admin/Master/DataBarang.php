@@ -2,6 +2,7 @@
 
 namespace App\Models\Admin\Master;
 
+use App\Models\Admin\Inventaris\Aset;
 use App\Traits\HasSqid;
 use Database\Factories\Admin\Master\DataBarangFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Table('sarpras_master_data_barang')]
@@ -35,5 +37,9 @@ class DataBarang extends Model
     {
         return $this->belongsTo(Kategori::class, 'kategori_id');
     }
-}
 
+    public function asets(): HasMany
+    {
+        return $this->hasMany(Aset::class, 'data_barang_id');
+    }
+}

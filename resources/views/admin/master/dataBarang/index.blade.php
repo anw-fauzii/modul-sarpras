@@ -50,9 +50,9 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($dataBarang as $index => $item)
+                            @foreach ($dataBarang as $item)
                                 <tr>
-                                    <td>{{ ($dataBarang->firstItem() ?? 1) + $index }}</td>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td><strong>{{ $item->kode_barang }}</strong></td>
                                     <td>
                                         {{ $item->nama_barang }}
@@ -109,27 +109,10 @@
                                         @endcanany
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">
-                                        <i class="fa fa-info-circle mr-1"></i> Belum ada data barang tersimpan.
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
-
-                @if ($dataBarang->hasPages())
-                    <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="small text-muted">
-                            Menampilkan {{ $dataBarang->firstItem() }} s/d {{ $dataBarang->lastItem() }} dari {{ $dataBarang->total() }} data
-                        </div>
-                        <div>
-                            {{ $dataBarang->links() }}
-                        </div>
-                    </div>
-                @endif
             </div>
         </div>
     </div>

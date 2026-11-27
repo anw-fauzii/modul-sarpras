@@ -5,13 +5,36 @@ namespace App\Services\Admin\Master;
 use App\Models\Admin\Master\Kategori;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class KategoriService
 {
     /**
+     * Ambil seluruh data kategori yang sesuai filter untuk DataTables (anti N+1).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return EloquentCollection<int, Kategori>
+     */
+    public function listAll(array $filters = []): EloquentCollection
+    {
+        return $this->buildListQuery($filters)->get();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     public function paginate(array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->buildListQuery($filters)
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<Kategori>
+     */
+    protected function buildListQuery(array $filters = []): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $jenis = $filters['jenis'] ?? null;
@@ -30,9 +53,7 @@ class KategoriService
                 fn (Builder $query): Builder => $query->where('jenis', $jenis)
             )
             ->orderBy('kode')
-            ->orderBy('nama')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('nama');
     }
 
     /**

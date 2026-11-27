@@ -11,9 +11,31 @@ use Illuminate\Database\Eloquent\Collection;
 class RuanganService
 {
     /**
+     * Ambil seluruh data ruangan yang sesuai filter untuk DataTables (anti N+1).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, Ruangan>
+     */
+    public function listAll(array $filters = []): Collection
+    {
+        return $this->buildListQuery($filters)->get();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     public function paginate(array $filters = [], int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->buildListQuery($filters)
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<Ruangan>
+     */
+    protected function buildListQuery(array $filters = []): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $gedungId = $filters['gedung_id'] ?? null;
@@ -36,9 +58,7 @@ class RuanganService
             ->when($gedungId !== null && $gedungId !== '', fn (Builder $query): Builder => $query->where('gedung_id', (int) $gedungId))
             ->when($status === '1' || $status === '0', fn (Builder $query): Builder => $query->where('is_active', $status === '1'))
             ->orderBy('kode_ruangan')
-            ->orderBy('nama_ruangan')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('nama_ruangan');
     }
 
     /**
@@ -96,4 +116,3 @@ class RuanganService
         return $ruangan->update(['is_active' => ! $ruangan->is_active]);
     }
 }
-

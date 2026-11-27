@@ -128,19 +128,13 @@ class DataBarangBlueprintTest extends TestCase
 
     public function test_data_barang_service_blocks_delete_when_related_count_exists(): void
     {
-        $dataBarang = new class extends DataBarang
-        {
-            public function inventaris(): void
-            {
-                // Placeholder relasi untuk verifikasi proteksi delete di DataBarangService.
-            }
-        };
+        $dataBarang = new DataBarang;
         $dataBarang->id = 16;
         $dataBarang->nama_barang = 'Printer Laser';
         $dataBarang->setRawAttributes([
             'id' => 16,
             'nama_barang' => 'Printer Laser',
-            'inventaris_count' => 3,
+            'asets_count' => 3,
         ], true);
 
         $service = new DataBarangService;
@@ -258,15 +252,9 @@ class DataBarangBlueprintTest extends TestCase
         $barang->setRelation('kategori', $kategori);
 
         $mockService = Mockery::mock(DataBarangService::class);
-        $mockService->shouldReceive('paginate')
+        $mockService->shouldReceive('listAll')
             ->once()
-            ->andReturn(new LengthAwarePaginator(
-                items: collect([$barang]),
-                total: 1,
-                perPage: 10,
-                currentPage: 1,
-                options: ['path' => route('admin.master.data-barang.index')]
-            ));
+            ->andReturn(new EloquentCollection([$barang]));
         $this->app->instance(DataBarangService::class, $mockService);
 
         $superAdmin = $this->makeMockUser(isSuperAdmin: true);

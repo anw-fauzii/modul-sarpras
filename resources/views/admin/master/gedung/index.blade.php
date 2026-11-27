@@ -51,9 +51,9 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($gedung as $index => $item)
+                            @foreach ($gedung as $item)
                                 <tr>
-                                    <td>{{ ($gedung->firstItem() ?? 1) + $index }}</td>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td><strong>{{ $item->kode_gedung }}</strong></td>
                                     <td>
                                         {{ $item->nama_gedung }}
@@ -137,27 +137,10 @@
                                         @endcanany
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">
-                                        <i class="fa fa-info-circle mr-1"></i> Belum ada data gedung tersimpan.
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
-
-                @if ($gedung->hasPages())
-                    <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="small text-muted">
-                            Menampilkan {{ $gedung->firstItem() }} s/d {{ $gedung->lastItem() }} dari {{ $gedung->total() }} data
-                        </div>
-                        <div>
-                            {{ $gedung->links() }}
-                        </div>
-                    </div>
-                @endif
             </div>
         </div>
     </div>

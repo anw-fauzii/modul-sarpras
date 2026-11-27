@@ -23,7 +23,7 @@ class KategoriController extends Controller
     public function index(Request $request): View
     {
         return view('admin.master.kategori.index', [
-            'kategori' => $this->service->paginate($request->only(['search', 'jenis'])),
+            'kategori' => $this->service->listAll($request->only(['search', 'jenis'])),
         ]);
     }
 
@@ -64,4 +64,3 @@ class KategoriController extends Controller
             ->with('success', 'Kategori berhasil dihapus');
     }
 }
-

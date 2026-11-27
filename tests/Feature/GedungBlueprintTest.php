@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Policies\Admin\Master\GedungPolicy;
 use App\Services\Admin\Master\GedungService;
 use App\Support\SqidCodec;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
@@ -131,13 +131,7 @@ class GedungBlueprintTest extends TestCase
         ]);
         $gedungItem->id = 12;
 
-        $paginator = new LengthAwarePaginator(
-            items: collect([$gedungItem]),
-            total: 1,
-            perPage: 10,
-            currentPage: 1,
-            options: ['path' => route('admin.master.gedung.index')]
-        );
+        $gedungCollection = new EloquentCollection([$gedungItem]);
 
         $user = $this->makeMockUser(isSuperAdmin: true);
         $this->be($user);
@@ -145,7 +139,7 @@ class GedungBlueprintTest extends TestCase
         $sqid = SqidCodec::encode(12);
 
         $indexHtml = view('admin.master.gedung.index', [
-            'gedung' => $paginator,
+            'gedung' => $gedungCollection,
         ])->render();
 
         $this->assertStringContainsString('Gedung', $indexHtml);
@@ -204,15 +198,9 @@ class GedungBlueprintTest extends TestCase
         $gedung->id = 5;
 
         $mockService = Mockery::mock(GedungService::class);
-        $mockService->shouldReceive('paginate')
+        $mockService->shouldReceive('listAll')
             ->once()
-            ->andReturn(new LengthAwarePaginator(
-                items: collect([$gedung]),
-                total: 1,
-                perPage: 10,
-                currentPage: 1,
-                options: ['path' => route('admin.master.gedung.index')]
-            ));
+            ->andReturn(new EloquentCollection([$gedung]));
         $this->app->instance(GedungService::class, $mockService);
 
         $superAdmin = $this->makeMockUser(isSuperAdmin: true);

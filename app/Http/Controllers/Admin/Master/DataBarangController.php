@@ -23,7 +23,7 @@ class DataBarangController extends Controller
     public function index(Request $request): View
     {
         return view('admin.master.dataBarang.index', [
-            'dataBarang' => $this->service->paginate($request->only(['search', 'kategori_id'])),
+            'dataBarang' => $this->service->listAll($request->only(['search', 'kategori_id'])),
         ]);
     }
 
@@ -69,4 +69,3 @@ class DataBarangController extends Controller
             ->with('success', 'Data Barang berhasil dihapus');
     }
 }
-

@@ -2,6 +2,7 @@
 
 namespace App\Models\Admin\Master;
 
+use App\Models\Admin\Inventaris\Aset;
 use App\Traits\HasSqid;
 use Database\Factories\Admin\Master\RuanganFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Table('sarpras_master_ruangan')]
@@ -38,5 +40,9 @@ class Ruangan extends Model
     {
         return $this->belongsTo(Gedung::class, 'gedung_id');
     }
-}
 
+    public function asets(): HasMany
+    {
+        return $this->hasMany(Aset::class, 'ruangan_id');
+    }
+}
