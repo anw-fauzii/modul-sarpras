@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\Inventaris\StoreAsetRequest;
 use App\Http\Requests\Admin\Inventaris\UpdateAsetRequest;
 use App\Models\Admin\Inventaris\Aset;
 use App\Services\Admin\Inventaris\AsetService;
+use App\Support\SqidCodec;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class AsetController extends Controller
 
     public function index(Request $request): View
     {
-        $filters = $request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']);
+        $filters = AsetService::decodeFilters($request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']));
         $hasActiveFilter = $this->service->hasActiveFilter($filters);
         $activeTab = in_array($request->query('tab'), ['unit', 'barang'], true)
             ? (string) $request->query('tab')
@@ -41,6 +42,7 @@ class AsetController extends Controller
             'kondisiOptions' => Aset::kondisiOptions(),
             'statusOptions' => Aset::statusOptions(),
             'filters' => $filters,
+            'urlFilters' => AsetService::encodeFiltersForUrl($filters),
         ]);
     }
 
@@ -64,10 +66,10 @@ class AsetController extends Controller
             ? "{$count} unit aset berhasil ditambahkan ke inventaris"
             : "Unit aset {$created->first()?->kode_inventaris} berhasil disimpan";
 
-        return redirect()->route('admin.inventaris.aset.index', [
+        return redirect()->route('admin.inventaris.aset.index', AsetService::encodeFiltersForUrl([
             'ruangan_id' => $validated['ruangan_id'],
             'data_barang_id' => $validated['data_barang_id'],
-        ])->with('success', $message);
+        ]))->with('success', $message);
     }
 
     public function show(Aset $aset): View
@@ -94,10 +96,10 @@ class AsetController extends Controller
     {
         $updated = $this->service->update($aset, $request->validated());
 
-        return redirect()->route('admin.inventaris.aset.index', [
+        return redirect()->route('admin.inventaris.aset.index', AsetService::encodeFiltersForUrl([
             'ruangan_id' => $updated->ruangan_id,
             'data_barang_id' => $updated->data_barang_id,
-        ])->with('success', 'Data inventaris aset berhasil diupdate');
+        ]))->with('success', 'Data inventaris aset berhasil diupdate');
     }
 
     public function destroy(Aset $aset): RedirectResponse
@@ -107,10 +109,10 @@ class AsetController extends Controller
 
         $this->service->delete($aset);
 
-        return redirect()->route('admin.inventaris.aset.index', [
+        return redirect()->route('admin.inventaris.aset.index', AsetService::encodeFiltersForUrl([
             'ruangan_id' => $ruanganId,
             'data_barang_id' => $dataBarangId,
-        ])->with('success', 'Unit aset berhasil dihapus');
+        ]))->with('success', 'Unit aset berhasil dihapus');
     }
 
     public function bulkAction(BulkActionAsetRequest $request): RedirectResponse
@@ -120,12 +122,19 @@ class AsetController extends Controller
         $validated = $request->validated();
         $updatedCount = $this->service->bulkUpdate($validated);
 
-        $redirectFilters = array_filter([
-            'ruangan_id' => $validated['ruangan_id'] ?? $request->input('filter_ruangan_id'),
+        $previousFilters = AsetService::decodeFilters([
+            'ruangan_id' => $request->input('filter_ruangan_id'),
             'data_barang_id' => $request->input('filter_data_barang_id'),
-            'kondisi' => $validated['kondisi'] ?? $request->input('filter_kondisi'),
-            'status' => $validated['status'] ?? $request->input('filter_status'),
-        ], fn (mixed $value): bool => filled($value));
+            'kondisi' => $request->input('filter_kondisi'),
+            'status' => $request->input('filter_status'),
+        ]);
+
+        $redirectFilters = AsetService::encodeFiltersForUrl([
+            'ruangan_id' => $validated['ruangan_id'] ?? $previousFilters['ruangan_id'],
+            'data_barang_id' => $previousFilters['data_barang_id'],
+            'kondisi' => $validated['kondisi'] ?? $previousFilters['kondisi'],
+            'status' => $validated['status'] ?? $previousFilters['status'],
+        ]);
 
         $message = $updatedCount > 0
             ? "{$updatedCount} unit aset berhasil diperbarui"
@@ -139,7 +148,7 @@ class AsetController extends Controller
     {
         $this->authorize('viewAny', Aset::class);
 
-        $filters = $request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']);
+        $filters = AsetService::decodeFilters($request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']));
         $asets = $this->service->listAll($filters);
 
         $selectedRuangan = filled($filters['ruangan_id'] ?? null)
@@ -152,6 +161,7 @@ class AsetController extends Controller
             'summary' => $this->service->getSummaryStats($filters),
             'selectedRuangan' => $selectedRuangan,
             'filters' => $filters,
+            'urlFilters' => AsetService::encodeFiltersForUrl($filters),
         ]);
     }
 
@@ -159,19 +169,15 @@ class AsetController extends Controller
     {
         $this->authorize('viewAny', Aset::class);
 
-        $filters = $request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']);
-        $asetIds = collect((array) $request->input('aset_ids', []))
-            ->filter(fn (mixed $id): bool => is_numeric($id))
-            ->map(fn (mixed $id): int => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+        $filters = AsetService::decodeFilters($request->only(['ruangan_id', 'data_barang_id', 'kondisi', 'status']));
+        $asetIds = SqidCodec::decodeArray((array) $request->input('aset_ids', []));
 
         $asets = $this->service->getForLabels($filters, $asetIds);
 
         return view('admin.inventaris.aset.print-labels', [
             'asets' => $asets,
             'filters' => $filters,
+            'urlFilters' => AsetService::encodeFiltersForUrl($filters),
         ]);
     }
 }

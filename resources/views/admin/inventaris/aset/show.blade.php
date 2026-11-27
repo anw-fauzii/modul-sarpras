@@ -40,7 +40,7 @@
                 </div>
 
                 <div class="page-title-actions flex flex-wrap items-center gap-2">
-                    <a href="{{ route('admin.inventaris.aset.print-labels', ['aset_ids' => [$aset->id]]) }}"
+                    <a href="{{ route('admin.inventaris.aset.print-labels', ['aset_ids' => [$aset->sqid]]) }}"
                         target="_blank"
                         class="btn btn-outline-secondary shadow-sm" style="border-radius: 10px;">
                         <i class="fa fa-qrcode mr-1"></i> Cetak Label QR
@@ -51,7 +51,7 @@
                             <i class="fa fa-edit mr-1"></i> Edit Unit
                         </a>
                     @endcan
-                    <a href="{{ route('admin.inventaris.aset.index', ['ruangan_id' => $aset->ruangan_id, 'data_barang_id' => $aset->data_barang_id]) }}"
+                    <a href="{{ route('admin.inventaris.aset.index', \App\Services\Admin\Inventaris\AsetService::encodeFiltersForUrl(['ruangan_id' => $aset->ruangan_id, 'data_barang_id' => $aset->data_barang_id])) }}"
                         class="btn text-white shadow-sm"
                         style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 10px;">
                         <i class="fa fa-reply mr-1"></i> Kembali

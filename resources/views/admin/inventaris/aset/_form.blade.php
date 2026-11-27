@@ -1,6 +1,11 @@
 @php
     $isEdit = isset($aset);
     $val = fn (string $field, mixed $default = null): mixed => old($field, $isEdit ? $aset->{$field} : $default);
+    $toSqid = static fn (mixed $value): ?string => is_numeric($value)
+        ? \App\Support\SqidCodec::encodeNullable($value)
+        : (is_string($value) && $value !== '' ? $value : null);
+    $selectedBarangSqid = $toSqid($val('data_barang_id'));
+    $selectedRuanganSqid = $toSqid($val('ruangan_id'));
 @endphp
 
 <div class="row">
@@ -33,7 +38,7 @@
                 class="form-control select2 @error('data_barang_id') border-red-500 @enderror">
                 <option value="">-- Pilih Barang Aset Tetap --</option>
                 @foreach ($dataBarangOptions as $barang)
-                    <option value="{{ $barang->id }}" @selected((string) $val('data_barang_id') === (string) $barang->id)>
+                    <option value="{{ $barang->sqid }}" @selected($selectedBarangSqid === $barang->sqid)>
                         {{ $barang->kode_barang }} - {{ $barang->nama_barang }} ({{ $barang->kategori?->nama ?? '-' }})
                     </option>
                 @endforeach
@@ -55,7 +60,7 @@
                 class="form-control select2 @error('ruangan_id') border-red-500 @enderror">
                 <option value="">-- Pilih Ruangan --</option>
                 @foreach ($ruanganOptions as $ruangan)
-                    <option value="{{ $ruangan->id }}" @selected((string) $val('ruangan_id') === (string) $ruangan->id)>
+                    <option value="{{ $ruangan->sqid }}" @selected($selectedRuanganSqid === $ruangan->sqid)>
                         {{ $ruangan->kode_ruangan }} - {{ $ruangan->nama_ruangan }} ({{ $ruangan->gedung?->nama_gedung ?? '-' }})
                     </option>
                 @endforeach

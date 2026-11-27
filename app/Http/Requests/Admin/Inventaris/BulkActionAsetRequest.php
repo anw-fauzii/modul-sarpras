@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin\Inventaris;
 
 use App\Models\Admin\Inventaris\Aset;
+use App\Support\SqidCodec;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -18,9 +19,22 @@ class BulkActionAsetRequest extends FormRequest
     {
         $catatan = $this->input('catatan');
 
-        $this->merge([
+        $payload = [
             'catatan' => is_string($catatan) && trim($catatan) !== '' ? trim($catatan) : null,
-        ]);
+        ];
+
+        if ($this->has('aset_ids') && is_array($this->input('aset_ids'))) {
+            $payload['aset_ids'] = array_map(
+                static fn (mixed $value): int => SqidCodec::decode($value) ?? 0,
+                $this->input('aset_ids')
+            );
+        }
+
+        if (filled($this->input('ruangan_id'))) {
+            $payload['ruangan_id'] = SqidCodec::decode($this->input('ruangan_id')) ?? 0;
+        }
+
+        $this->merge($payload);
     }
 
     /**
@@ -88,4 +102,3 @@ class BulkActionAsetRequest extends FormRequest
         ];
     }
 }
-

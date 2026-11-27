@@ -7,6 +7,7 @@ use App\Models\Admin\Inventaris\RiwayatAset;
 use App\Models\Admin\Master\DataBarang;
 use App\Models\Admin\Master\Kategori;
 use App\Models\Admin\Master\Ruangan;
+use App\Support\SqidCodec;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -18,6 +19,57 @@ use Illuminate\Validation\ValidationException;
 
 class AsetService
 {
+    /**
+     * Decode parameter filter dari URL/form (SQID ruangan/barang -> integer ID untuk query).
+     *
+     * @param  array<string, mixed>  $rawFilters
+     * @return array<string, mixed>
+     */
+    public static function decodeFilters(array $rawFilters): array
+    {
+        return [
+            'ruangan_id' => SqidCodec::decode($rawFilters['ruangan_id'] ?? null),
+            'data_barang_id' => SqidCodec::decode($rawFilters['data_barang_id'] ?? null),
+            'kondisi' => filled($rawFilters['kondisi'] ?? null) ? (string) $rawFilters['kondisi'] : null,
+            'status' => filled($rawFilters['status'] ?? null) ? (string) $rawFilters['status'] : null,
+        ];
+    }
+
+    /**
+     * Encode filter internal menjadi parameter URL berbasis SQID (tanpa expose integer ID).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, string>
+     */
+    public static function encodeFiltersForUrl(array $filters): array
+    {
+        $encoded = [];
+
+        if (filled($filters['ruangan_id'] ?? null)) {
+            $ruanganSqid = SqidCodec::encodeNullable($filters['ruangan_id']);
+            if ($ruanganSqid !== null) {
+                $encoded['ruangan_id'] = $ruanganSqid;
+            }
+        }
+
+        if (filled($filters['data_barang_id'] ?? null)) {
+            $barangSqid = SqidCodec::encodeNullable($filters['data_barang_id']);
+            if ($barangSqid !== null) {
+                $encoded['data_barang_id'] = $barangSqid;
+            }
+        }
+
+        if (filled($filters['kondisi'] ?? null)) {
+            $encoded['kondisi'] = (string) $filters['kondisi'];
+        }
+
+        if (filled($filters['status'] ?? null)) {
+            $encoded['status'] = (string) $filters['status'];
+        }
+
+        return $encoded;
+    }
+
     /**
      * Tentukan apakah ada minimal satu filter aktif untuk memuat data tabel.
      *
@@ -160,6 +212,7 @@ class AsetService
 
             $rows[] = [
                 'data_barang_id' => $barang->id,
+                'data_barang_sqid' => SqidCodec::encode((int) $barang->id),
                 'kode_barang' => $barang->kode_barang,
                 'nama_barang' => $barang->nama_barang,
                 'kategori_nama' => $barang->kategori?->nama ?? '-',

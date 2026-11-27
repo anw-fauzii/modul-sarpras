@@ -6,6 +6,8 @@
 
 @section('content')
     @php
+        $resolvedUrlFilters = $urlFilters ?? \App\Services\Admin\Inventaris\AsetService::encodeFiltersForUrl($filters ?? []);
+
         $selectedRuangan = filled($filters['ruangan_id'] ?? null)
             ? $ruanganOptions->firstWhere('id', (int) $filters['ruangan_id'])
             : null;
@@ -141,7 +143,7 @@
                             class="form-control select2">
                             <option value="">-- Semua Ruangan --</option>
                             @foreach ($ruanganOptions as $ruanganOption)
-                                <option value="{{ $ruanganOption->id }}" @selected((string) ($filters['ruangan_id'] ?? '') === (string) $ruanganOption->id)>
+                                <option value="{{ $ruanganOption->sqid }}" @selected(($resolvedUrlFilters['ruangan_id'] ?? '') === $ruanganOption->sqid)>
                                     {{ $ruanganOption->kode_ruangan }} - {{ $ruanganOption->nama_ruangan }} ({{ $ruanganOption->gedung?->nama_gedung ?? '-' }})
                                 </option>
                             @endforeach
@@ -158,7 +160,7 @@
                             class="form-control select2">
                             <option value="">-- Semua Barang --</option>
                             @foreach ($dataBarangOptions as $barangOption)
-                                <option value="{{ $barangOption->id }}" @selected((string) ($filters['data_barang_id'] ?? '') === (string) $barangOption->id)>
+                                <option value="{{ $barangOption->sqid }}" @selected(($resolvedUrlFilters['data_barang_id'] ?? '') === $barangOption->sqid)>
                                     {{ $barangOption->kode_barang }} - {{ $barangOption->nama_barang }}
                                 </option>
                             @endforeach
@@ -271,12 +273,12 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     @if ($hasActiveFilter)
-                        <a href="{{ route('admin.inventaris.aset.print-kir', $filters) }}" target="_blank"
+                        <a href="{{ route('admin.inventaris.aset.print-kir', $resolvedUrlFilters) }}" target="_blank"
                             class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 transition-colors">
                             <i class="fa fa-print"></i>
                             <span>Cetak KIR</span>
                         </a>
-                        <a href="{{ route('admin.inventaris.aset.print-labels', $filters) }}" target="_blank"
+                        <a href="{{ route('admin.inventaris.aset.print-labels', $resolvedUrlFilters) }}" target="_blank"
                             class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 transition-colors">
                             <i class="fa fa-qrcode"></i>
                             <span>Cetak Label QR</span>
@@ -369,7 +371,7 @@
                                     <tr>
                                         <td class="text-center">
                                             <input type="checkbox" class="aset-checkbox h-4 w-4 rounded border-slate-300 text-orange-600 cursor-pointer"
-                                                value="{{ $item->id }}">
+                                                value="{{ $item->sqid }}">
                                         </td>
                                         <td class="text-slate-500">{{ $loop->iteration }}</td>
                                         <td>
@@ -427,7 +429,7 @@
                                                                 <i class="fa fa-history text-slate-500" style="width: 14px;"></i>
                                                                 <span>Detail &amp; Riwayat</span>
                                                             </a>
-                                                            <a href="{{ route('admin.inventaris.aset.print-labels', ['aset_ids' => [$item->id]]) }}"
+                                                            <a href="{{ route('admin.inventaris.aset.print-labels', ['aset_ids' => [$item->sqid]]) }}"
                                                                 target="_blank"
                                                                 class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-orange-600 transition-colors">
                                                                 <i class="fa fa-qrcode text-slate-500" style="width: 14px;"></i>
@@ -518,10 +520,11 @@
                                 <tbody>
                                     @foreach ($barangStats as $stat)
                                         @php
+                                            $detailBarangSqid = $stat['data_barang_sqid'] ?? \App\Support\SqidCodec::encode((int) $stat['data_barang_id']);
                                             $detailFilterUrl = route('admin.inventaris.aset.index', array_merge(
-                                                array_filter($filters, fn (mixed $value): bool => filled($value)),
+                                                $resolvedUrlFilters,
                                                 [
-                                                    'data_barang_id' => $stat['data_barang_id'],
+                                                    'data_barang_id' => $detailBarangSqid,
                                                     'tab' => 'unit',
                                                 ]
                                             ));
@@ -615,10 +618,10 @@
                 <form method="POST" action="{{ route('admin.inventaris.aset.bulk-action') }}" id="bulkActionForm">
                     @csrf
                     <div id="bulkSelectedInputs"></div>
-                    <input type="hidden" name="filter_ruangan_id" value="{{ $filters['ruangan_id'] ?? '' }}">
-                    <input type="hidden" name="filter_data_barang_id" value="{{ $filters['data_barang_id'] ?? '' }}">
-                    <input type="hidden" name="filter_kondisi" value="{{ $filters['kondisi'] ?? '' }}">
-                    <input type="hidden" name="filter_status" value="{{ $filters['status'] ?? '' }}">
+                    <input type="hidden" name="filter_ruangan_id" value="{{ $resolvedUrlFilters['ruangan_id'] ?? '' }}">
+                    <input type="hidden" name="filter_data_barang_id" value="{{ $resolvedUrlFilters['data_barang_id'] ?? '' }}">
+                    <input type="hidden" name="filter_kondisi" value="{{ $resolvedUrlFilters['kondisi'] ?? '' }}">
+                    <input type="hidden" name="filter_status" value="{{ $resolvedUrlFilters['status'] ?? '' }}">
 
                     <div class="modal-body space-y-3.5">
                         <div>
@@ -631,7 +634,7 @@
                                 class="form-control select2">
                                 <option value="">-- Jangan Ubah Ruangan --</option>
                                 @foreach ($ruanganOptions as $ruanganOption)
-                                    <option value="{{ $ruanganOption->id }}">
+                                    <option value="{{ $ruanganOption->sqid }}">
                                         {{ $ruanganOption->kode_ruangan }} - {{ $ruanganOption->nama_ruangan }} ({{ $ruanganOption->gedung?->nama_gedung ?? '-' }})
                                     </option>
                                 @endforeach

@@ -72,9 +72,40 @@ class SqidCodec
         return $id;
     }
 
+    /**
+     * Encode integer ID ke SQID apabila bernilai positif, atau kembalikan null.
+     */
+    public static function encodeNullable(mixed $id): ?string
+    {
+        if (! is_numeric($id) || (int) $id <= 0) {
+            return null;
+        }
+
+        return self::encode((int) $id);
+    }
+
+    /**
+     * Decode daftar nilai SQID menjadi daftar integer ID yang valid.
+     *
+     * @param  iterable<int|string, mixed>  $values
+     * @return array<int, int>
+     */
+    public static function decodeArray(iterable $values): array
+    {
+        $ids = [];
+
+        foreach ($values as $value) {
+            $decoded = self::decode($value);
+            if ($decoded !== null) {
+                $ids[] = $decoded;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
     public static function reset(): void
     {
         self::$instance = null;
     }
 }
-

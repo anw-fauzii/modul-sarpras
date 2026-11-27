@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin\Inventaris\Concerns;
 use App\Models\Admin\Inventaris\Aset;
 use App\Models\Admin\Master\DataBarang;
 use App\Models\Admin\Master\Kategori;
+use App\Support\SqidCodec;
 use Closure;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,14 @@ trait HasAsetValidation
             'keterangan' => is_string($keterangan) && trim($keterangan) !== '' ? trim($keterangan) : null,
             'catatan' => is_string($catatan) && trim($catatan) !== '' ? trim($catatan) : null,
         ];
+
+        if (filled($this->input('data_barang_id'))) {
+            $payload['data_barang_id'] = SqidCodec::decode($this->input('data_barang_id')) ?? 0;
+        }
+
+        if (filled($this->input('ruangan_id'))) {
+            $payload['ruangan_id'] = SqidCodec::decode($this->input('ruangan_id')) ?? 0;
+        }
 
         if ($this->has('kode_inventaris')) {
             $payload['kode_inventaris'] = is_string($kode) ? Str::upper(trim($kode)) : $kode;

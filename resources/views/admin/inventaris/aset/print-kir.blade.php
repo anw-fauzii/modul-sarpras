@@ -185,7 +185,7 @@
 
 <body>
     <div class="toolbar">
-        <a href="{{ route('admin.inventaris.aset.index', $filters) }}" class="btn">
+        <a href="{{ route('admin.inventaris.aset.index', $urlFilters ?? \App\Services\Admin\Inventaris\AsetService::encodeFiltersForUrl($filters ?? [])) }}" class="btn">
             &larr; Kembali ke Inventaris
         </a>
         <button type="button" onclick="window.print()" class="btn btn-primary">

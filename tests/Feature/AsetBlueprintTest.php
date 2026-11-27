@@ -121,8 +121,8 @@ class AsetBlueprintTest extends TestCase
     public function test_form_requests_normalize_input_and_define_required_validation_rules(): void
     {
         $storeRequest = StoreAsetRequest::create('/admin/inventaris/aset', 'POST', [
-            'data_barang_id' => '1',
-            'ruangan_id' => '2',
+            'data_barang_id' => SqidCodec::encode(1),
+            'ruangan_id' => SqidCodec::encode(2),
             'kondisi' => Aset::KONDISI_BAIK,
             'status' => Aset::STATUS_AKTIF,
             'keterangan' => '   ',
@@ -131,6 +131,8 @@ class AsetBlueprintTest extends TestCase
         $prepareStore = new \ReflectionMethod($storeRequest, 'prepareForValidation');
         $prepareStore->invoke($storeRequest);
 
+        $this->assertSame(1, $storeRequest->input('data_barang_id'));
+        $this->assertSame(2, $storeRequest->input('ruangan_id'));
         $this->assertSame((int) now()->year, $storeRequest->input('tahun'));
         $this->assertSame(1, $storeRequest->input('jumlah_unit'));
         $this->assertNull($storeRequest->input('keterangan'));
@@ -149,8 +151,8 @@ class AsetBlueprintTest extends TestCase
         $aset->id = 31;
 
         $updateRequest = UpdateAsetRequest::create('/admin/inventaris/aset/'.SqidCodec::encode(31), 'PUT', [
-            'data_barang_id' => '1',
-            'ruangan_id' => '2',
+            'data_barang_id' => SqidCodec::encode(1),
+            'ruangan_id' => SqidCodec::encode(2),
             'kode_inventaris' => ' brg-001.2026.0001 ',
             'kondisi' => Aset::KONDISI_RUSAK_BERAT,
             'status' => Aset::STATUS_AFKIR,
@@ -171,6 +173,8 @@ class AsetBlueprintTest extends TestCase
         $prepareUpdate = new \ReflectionMethod($updateRequest, 'prepareForValidation');
         $prepareUpdate->invoke($updateRequest);
 
+        $this->assertSame(1, $updateRequest->input('data_barang_id'));
+        $this->assertSame(2, $updateRequest->input('ruangan_id'));
         $this->assertSame('BRG-001.2026.0001', $updateRequest->input('kode_inventaris'));
         $this->assertSame('Rangka kaki patah', $updateRequest->input('keterangan'));
 
@@ -325,6 +329,12 @@ class AsetBlueprintTest extends TestCase
         $this->assertStringContainsString('aset-checkbox', $indexHtml);
         $this->assertStringContainsString('fa-ellipsis-v', $indexHtml);
         $this->assertStringContainsString('id="myTable2"', $indexHtml);
+        $this->assertStringContainsString('value="'.SqidCodec::encode(55).'"', $indexHtml);
+        $this->assertStringContainsString('value="'.SqidCodec::encode(9).'"', $indexHtml);
+        $this->assertStringContainsString('value="'.SqidCodec::encode(5).'"', $indexHtml);
+        $this->assertStringNotContainsString('value="55"', $indexHtml);
+        $this->assertStringNotContainsString('value="9"', $indexHtml);
+        $this->assertStringNotContainsString('value="5"', $indexHtml);
         $this->assertStringNotContainsString('Navigasi Halaman', $indexHtml);
         $this->assertStringNotContainsString('Showing', $indexHtml);
         $this->assertStringContainsString('action-dropdown-menu', $indexHtml);
@@ -426,18 +436,38 @@ class AsetBlueprintTest extends TestCase
         $aset->setRelation('dataBarang', $barang);
         $aset->setRelation('ruangan', $ruangan);
 
+        $ruanganSqid = SqidCodec::encode(10);
+        $expectedUnfiltered = [
+            'ruangan_id' => null,
+            'data_barang_id' => null,
+            'kondisi' => null,
+            'status' => null,
+        ];
+        $expectedFiltered = [
+            'ruangan_id' => 10,
+            'data_barang_id' => null,
+            'kondisi' => null,
+            'status' => null,
+        ];
+
+        $this->assertSame($expectedFiltered, AsetService::decodeFilters(['ruangan_id' => $ruanganSqid]));
+        $this->assertSame(['ruangan_id' => $ruanganSqid], AsetService::encodeFiltersForUrl($expectedFiltered));
+        $this->assertSame($ruanganSqid, SqidCodec::encodeNullable(10));
+        $this->assertNull(SqidCodec::encodeNullable(0));
+        $this->assertSame([10, 4], SqidCodec::decodeArray([$ruanganSqid, SqidCodec::encode(4), 'invalid']));
+
         $mockService = Mockery::mock(AsetService::class);
         $mockService->shouldReceive('hasActiveFilter')
             ->once()
-            ->with([])
+            ->with($expectedUnfiltered)
             ->andReturn(false);
         $mockService->shouldReceive('hasActiveFilter')
             ->once()
-            ->with(['ruangan_id' => '10'])
+            ->with($expectedFiltered)
             ->andReturn(true);
         $mockService->shouldReceive('listAll')
             ->once()
-            ->with(['ruangan_id' => '10'])
+            ->with($expectedFiltered)
             ->andReturn(new EloquentCollection([$aset]));
         $mockService->shouldReceive('getSummaryStats')
             ->twice()
@@ -488,7 +518,7 @@ class AsetBlueprintTest extends TestCase
 
         $this->actingAs($superAdmin)
             ->withSession(['access_token' => 'valid-token'])
-            ->get(route('admin.inventaris.aset.index', ['ruangan_id' => 10]))
+            ->get(route('admin.inventaris.aset.index', ['ruangan_id' => $ruanganSqid]))
             ->assertOk()
             ->assertSee('Inventaris Aset')
             ->assertSee('TAMBAH BARU')
@@ -595,12 +625,14 @@ class AsetBlueprintTest extends TestCase
     public function test_bulk_request_detail_and_print_views_work_and_routes_enforce_permissions(): void
     {
         $bulkRequest = BulkActionAsetRequest::create('/admin/inventaris/aset/bulk-action', 'POST', [
-            'aset_ids' => ['1', '2'],
-            'ruangan_id' => '5',
+            'aset_ids' => [SqidCodec::encode(1), SqidCodec::encode(2)],
+            'ruangan_id' => SqidCodec::encode(5),
             'catatan' => '  Pindah semester baru  ',
         ]);
         $prepareMethod = new \ReflectionMethod($bulkRequest, 'prepareForValidation');
         $prepareMethod->invoke($bulkRequest);
+        $this->assertSame([1, 2], $bulkRequest->input('aset_ids'));
+        $this->assertSame(5, $bulkRequest->input('ruangan_id'));
         $this->assertSame('Pindah semester baru', $bulkRequest->input('catatan'));
         $rules = $bulkRequest->rules();
         $this->assertArrayHasKey('aset_ids', $rules);
@@ -708,16 +740,18 @@ class AsetBlueprintTest extends TestCase
             config('auth.host').'/api/user' => Http::response(['id' => 1], 200),
         ]);
 
+        $ruangan9Sqid = SqidCodec::encode(9);
+
         $this->actingAs($user)
             ->withSession(['access_token' => 'valid-token'])
-            ->get(route('admin.inventaris.aset.print-kir', ['ruangan_id' => 9]))
+            ->get(route('admin.inventaris.aset.print-kir', ['ruangan_id' => $ruangan9Sqid]))
             ->assertOk()
             ->assertSee('Kartu Inventaris Ruangan (KIR)')
             ->assertSee('KRS-SD.2026.0001');
 
         $this->actingAs($user)
             ->withSession(['access_token' => 'valid-token'])
-            ->get(route('admin.inventaris.aset.print-labels', ['ruangan_id' => 9]))
+            ->get(route('admin.inventaris.aset.print-labels', ['ruangan_id' => $ruangan9Sqid]))
             ->assertOk()
             ->assertSee('KRS-SD.2026.0001');
 
